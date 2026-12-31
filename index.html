@@ -109,7 +109,7 @@ p,h1,h2{margin:0}
 #wtipp button{margin-top:10px;min-height:44px;padding:0 16px;border-radius:6px;background:#111;color:#fff}
 </style>
 <main id="wal"><div id="see">
-<svg viewBox="0 0 390 780" preserveAspectRatio="xMidYMid slice" aria-label="Ein Buckelwal zieht nachts durchs Meer" role="img">
+<svg viewBox="0 0 390 780" preserveAspectRatio="xMidYMin slice" aria-label="Ein Buckelwal zieht nachts durchs Meer" role="img">
 <defs><linearGradient id="wn1" x2="0" y2="1"><stop stop-color="#0a1836"/><stop offset="1" stop-color="#28507c"/></linearGradient><linearGradient id="wn2" x2="0" y2="1"><stop stop-color="#12506f"/><stop offset="1" stop-color="#031019"/></linearGradient><linearGradient id="wm1" x2="0" y2="1"><stop stop-color="#ff7d6b"/><stop offset="1" stop-color="#ffd58f"/></linearGradient><linearGradient id="wm2" x2="0" y2="1"><stop stop-color="#2fc0bb"/><stop offset="1" stop-color="#0a4a68"/></linearGradient></defs>
 <rect width="390" height="210" fill="url(#wn1)"/><g fill="#dfe9ff" id="sterne"></g>
 <path d="M0 205C60 196 110 212 170 204S300 196 390 206V780H0Z" fill="url(#wn2)"/>
@@ -231,23 +231,22 @@ const zufall=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i
 
 /* ---------- Songkarten ---------- */
 const F=[['#ff4b2b','#1c0500','#ff7a4f'],['#1b3bff','#fff','#4a66ff'],['#ffdf3d','#1d1600','#ffc400'],['#111','#fff','#2c2c2c'],['#ff9fcb','#3d0024','#ff7ab6'],['#00b4e0','#001c26','#47d0f2'],['#f4f4f0','#111','#dcdcd4'],['#7b1230','#ffe3ea','#9d2145'],['#0a7f5f','#f2fff9','#159a75']];
-const feed=$('feed');let blick=[],jetzt=-1,seit=0,wahlJetzt,nr=0;
+const feed=$('feed');let blick=[],jetzt=-1,seit=0,gewaehlt,nr=0;
 const herz='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5.5 16 2.8 12.6 2.8 8.9 2.8 6 5 4 7.5 4c1.900 0 3.500 1 4.500 2.700C13 5 14.600 4 16.500 4 19 4 21.200 6 21.200 8.900c0 3.700-2.700 7.100-9.200 11.600z"/></svg>';
-const punkt=n=>String(n).replace(/\B(?=(\d{3})+$)/g,'.'),herzen=e=>{const v=12+Math.random()**2*880|0;return v*100+e};
+const likes=n=>((n*7+3)%9+1)*100+n;
 const karte=x=>{const i=nr++,f=F[(i*4+1)%9],l=Math.max(4,...x[1].split(/[\s-]/).map(w=>w.length+(w.match(/[mw]/gi)||[]).length*.45));
- return `<section class="s m${i*3%5} ${wahlJetzt?'voll':''}" data-n="${x[0]}" style="--a:${f[0]};--b:${f[1]};--c:${f[2]};--l:${l}"><p>${x[2]}, ${x[3]}</p><h2>${x[1]}</h2><i>${herz}<span>${punkt(herzen(wahlJetzt||Math.random()*100|0))}</span></i></section>`};
+ return `<section class="s m${i*3%5} voll" data-n="${x[0]}" style="--a:${f[0]};--b:${f[1]};--c:${f[2]};--l:${l}"><p>${x[2]}, ${x[3]}</p><h2>${x[1]}</h2><i>${herz}<span>${likes(x[0])}</span></i></section>`};
 const mehr=()=>feed.insertAdjacentHTML('beforeend',zufall(L).map(karte).join(''));
-const karten=()=>{blick=[];jetzt=-1;wahlJetzt=0;nr=0;
+const karten=()=>{blick=[];jetzt=-1;gewaehlt=0;nr=0;
  feed.innerHTML=`<section class="s m0" style="--a:#111;--b:#fff;--c:#ff4b2b;--l:7.9"><h2>Ohrwurm-Charts</h2><small>Eure meistgelikten Ohrwürmer. Welcher geht dir nicht mehr aus dem Kopf?</small></section>`;mehr();
  feed.scrollTop=0;schau()};
 const schau=()=>{const i=Math.round(feed.scrollTop/feed.clientHeight);if(i==jetzt)return;const t=performance.now(),alt=feed.children[jetzt];
  if(alt?.dataset.n)blick.push([+alt.dataset.n,Math.min(t-seit,14000),Math.abs(i-jetzt)]);jetzt=i;seit=t;if(i>feed.children.length-12)mehr();pruef()};
 const pruef=()=>{const m=Math.max(0,...blick.map(x=>x[1]));if(m<3000)return;
- let k=blick.length-1,weg=0;while(blick[k][1]<Math.max(3000,m*.7))weg+=blick[k--][2];if(weg+blick[k][2]<6||blick[k][0]==wahlJetzt)return;
- wahlJetzt=blick[k][0];sende(wahlJetzt);
- for(let c=feed.children[jetzt]?.nextElementSibling;c;c=c.nextElementSibling){c.classList.add('voll');c.querySelector('i span').textContent=punkt(herzen(wahlJetzt))}};
+ let k=blick.length-1,weg=0;while(blick[k][1]<Math.max(3000,m*.7))weg+=blick[k--][2];if(weg+blick[k][2]<6||blick[k][0]==gewaehlt)return;
+ gewaehlt=blick[k][0];sende(gewaehlt)};
 const KANAL='https://ntfy.sh/ohrwurm-rielixx-q7v2kd9m';
-const sende=n=>{const t0=Date.now(),los=()=>{if(wahlJetzt!=n||Date.now()-t0>60000)return;fetch(KANAL,{method:'POST',body:n+'.'+t0}).then(a=>{if(!a.ok)throw 0}).catch(()=>setTimeout(los,1500))};los()};
+const sende=n=>{const t0=Date.now(),u=KANAL+'/publish?message='+n+'.'+t0,los=()=>{if(gewaehlt!=n||Date.now()-t0>60000)return;fetch(u,{cache:'no-store'}).then(a=>{if(!a.ok)throw 0}).catch(()=>{const b=new Image();b.src=u+'&x='+Math.random();setTimeout(los,2500)})};los()};
 feed.addEventListener('scroll',schau,{passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)seit=performance.now()});
 addEventListener('resize',()=>{const e=feed.children[jetzt];if(e&&feed.classList.contains('an'))feed.scrollTop=e.offsetTop});
@@ -290,7 +289,7 @@ const PX=300,ORTE='Wien Prag Paris Beromünster Hilversum Lissabon Oslo Tanger L
 $('band').innerHTML=Array.from({length:321},(_,i)=>`<i class="${i%10?'':'g'}" style="left:${i*PX/10}px"></i>`+(i%10?'':`<b style="left:${i*PX/10}px">${i/10}</b>`)).join('')+ORTE.map((o,i)=>`<span style="left:${(i+.28+(i*.37%.5))*PX}px">${o}</span>`).join('');
 const hier=()=>ort&&grob==ort[0]&&fein==ort[1];
 const hinweis=()=>{const t=$('tipp');if(t.hidden)return;t.innerHTML=
- !ziffern?'<b>1. Nummer tippen</b>Die letzten zwei Ziffern neben dem Herz am anderen Handy. Zum Üben: 1 und dann 4.'
+ !ziffern?'<b>1. Nummer tippen</b>Die letzten zwei Ziffern der Likes. Bei 275 Likes also 7 und 5. Zum Üben: 1 und dann 4.'
  :ziffern.length<2?'<b>Noch eine Zahl</b>Die Nummer hat immer zwei Stellen.'
  :!wahl?'<b>Diese Nummer gibt es nicht</b>Es geht von 10 bis 89. Tippe einfach neu.'
  :stand=='laedt'&&!gedreht.grob?'<b>Song wird geladen</b>Gleich wird die Lampe oben grün.'
@@ -381,7 +380,7 @@ const lage=(p,s)=>{const y={p,g:wc.createGain(),f:wc.createBiquadFilter()};y.f.t
 const empfange=async n=>{const x=nach(n);if(!wc||!x||wstand=='offen'||wsong==x)return;wsong=x;wstand='laedt';wmale();const id=wid,c=++wneu;
  for(let v=0;v<6;v++)try{const p=await wlade(await such(x));if(id!=wid||c!=wneu||wstand=='offen')return;lage(p,9);setTimeout(()=>{if(id==wid&&c==wneu&&wstand=='laedt'){wstand='bereit';wmale()}},9200);return}catch{await new Promise(r=>setTimeout(r,1500));if(id!=wid||c!=wneu)return}
  wsong=null;wstand='';wmale()};
-const nachricht=d=>{esZeit=Date.now();if(d.event!='message'||letzte.has(d.id))return;letzte.add(d.id);const m=/^(\d\d)\.(\d+)$/.exec(d.message||'');if(m&&d.time*1000>wseit-4000)empfange(+m[1])};
+const nachricht=d=>{esZeit=Date.now();if(d.event!='message'||letzte.has(d.message))return;letzte.add(d.message);const m=/^(\d\d)\.(\d+)$/.exec(d.message||'');if(m&&d.time*1000>wseit-4000)empfange(+m[1])};
 const hoere=id=>{try{es?.close();es=new EventSource(KANAL+'/sse');for(const n of['message','open','keepalive'])es.addEventListener(n,e=>{try{if(e.data)nachricht(JSON.parse(e.data))}catch{}})}catch{}
  const hol=()=>{if(id!=wid)return;if(wstand!='offen'&&(es?.readyState!=1||Date.now()-esZeit>50000))fetch(KANAL+'/json?poll=1&since='+(wseit/1000-5|0)).then(a=>a.text()).then(t=>t.trim().split('\n').forEach(z=>{try{nachricht(JSON.parse(z))}catch{}})).catch(()=>{});setTimeout(hol,9000)};setTimeout(hol,6000)};
 const wticke=()=>{const t=performance.now(),d=(t-wtick)/1000,D=wdauer();wtick=t;if(!amEnde){bandZeit+=d*wv/W0;if(bandZeit>=D)amEnde=true}if(amEnde)bandZeit=D;
