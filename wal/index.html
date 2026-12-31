@@ -90,6 +90,8 @@ p,h1,h2{margin:0}
 #stern{transition:opacity 1.6s}.bereit #stern{opacity:calc(1 - var(--d)*.8)}
 #mond,#stern{opacity:calc(1 - var(--d)*.8)}#stern{opacity:0}
 #mond{cursor:default;touch-action:none;-webkit-touch-callout:none}
+#gast{opacity:0;transition:opacity 1.2s}.besuch #gast{opacity:calc(1 - var(--d)*.8)}
+#wnetz{margin-top:8px;font-size:15px}#wnetz u{color:#c62a08;text-decoration:none}
 #wname{position:absolute;left:22px;right:22px;top:28%;text-align:center;opacity:0;transition:opacity 1.8s;pointer-events:none;text-shadow:0 2px 12px #04304a}
 #wname b{display:block;font:400 clamp(32px,10vw,58px)/1.04 Anton,Impact,sans-serif;text-wrap:balance}#wname span{font-size:22px}.klar #wname{opacity:1}
 #pult{position:absolute;left:0;right:0;bottom:0;padding:16px 20px max(22px,env(safe-area-inset-bottom));background:#04121fd9}
@@ -117,7 +119,7 @@ p,h1,h2{margin:0}
 <path d="M0 205C60 196 110 212 170 204S300 196 390 206V780H0Z" fill="url(#wn2)"/>
 <g id="tagmorgen"><rect width="390" height="210" fill="url(#wm1)"/><circle cx="196" cy="206" r="46" fill="#fff3cf"/><path d="M0 205C60 196 110 212 170 204S300 196 390 206V780H0Z" fill="url(#wm2)"/></g>
 <g id="mond"><circle cx="300" cy="96" r="44" fill="#000" fill-opacity="0"/><circle cx="300" cy="96" r="29" fill="#f4efdc"/><circle cx="291" cy="89" r="6" fill="#d9d2ba"/><circle cx="309" cy="104" r="8" fill="#d9d2ba"/><circle cx="306" cy="84" r="3.500" fill="#d9d2ba"/></g>
-<path id="stern" d="M246 60l2.200 7.300 7.300 2.200-7.300 2.200-2.200 7.300-2.200-7.300-7.300-2.200 7.300-2.200z" fill="#fff"/>
+<path id="stern" d="M238 66l3.600 11.400 11.400 3.600-11.400 3.600-3.600 11.400-3.600-11.400-11.400-3.600 11.400-3.600z" fill="#fff"/><path id="gast" d="M338 142l1.800 5.200 5.200 1.800-5.200 1.800-1.800 5.200-1.800-5.200-5.200-1.800 5.200-1.800z" fill="#fff"/>
 <g fill="#fff" fill-opacity=".055"><path d="M250 205 90 780H-40L190 205Z"/><path d="M330 205 300 780H190L290 205Z"/><path d="M385 205 470 780H370L350 205Z"/></g>
 <path d="M0 206C60 197 110 213 170 205S300 197 390 207" fill="none" stroke="#d6f0f4" stroke-opacity=".7" stroke-width="2.500"/>
 <path d="M0 700C70 668 120 708 200 690S330 660 390 688V780H0Z" fill="#020b12"/><g stroke="#020b12" stroke-width="7" stroke-linecap="round" fill="none"><path d="M46 700C40 670 56 656 48 626M66 702c8-24-4-34 4-58M340 690c-8-26 8-40 0-70M360 690c8-18-2-30 6-48"/></g>
@@ -243,24 +245,26 @@ const karten=()=>{blick=[];jetzt=-1;gewaehlt=0;nr=0;
  feed.innerHTML=`<section class="s m0" style="--a:#111;--b:#fff;--c:#ff4b2b;--l:7.9"><h2>Ohrwurm-Charts</h2><small>Eure meistgelikten Ohrwürmer, jeden Tag neu. Welcher geht dir nicht mehr aus dem Kopf?</small></section>`;mehr();
  feed.scrollTop=0;schau()};
 const schau=()=>{const i=Math.round(feed.scrollTop/feed.clientHeight);if(i==jetzt)return;const t=performance.now(),alt=feed.children[jetzt];
- if(alt?.dataset.n)blick.push([+alt.dataset.n,Math.min(t-seit,14000),Math.abs(i-jetzt)]);jetzt=i;seit=t;if(i>feed.children.length-12)mehr();pruef()};
-const pruef=()=>{const m=Math.max(0,...blick.map(x=>x[1]));if(m<3000)return;
- let k=blick.length-1,weg=0;while(blick[k][1]<Math.max(3000,m*.7))weg+=blick[k--][2];if(weg+blick[k][2]<6||blick[k][0]==gewaehlt)return;
+ if(alt?.dataset.n)blick.push([+alt.dataset.n,Math.min(t-seit,8000),Math.abs(i-jetzt)]);jetzt=i;seit=t;if(i>feed.children.length-12)mehr();pruef();melde()};
+const pruef=()=>{const m=Math.max(0,...blick.map(x=>x[1]));if(m<2500)return;
+ let k=blick.length-1;while(blick[k][1]<Math.max(2500,m*.7))k--;if(blick[k][0]==gewaehlt)return;
  gewaehlt=blick[k][0];sende(gewaehlt)};
 // kleiner MQTT-Klient (3.1.1, QoS 0) für zwei öffentliche Vermittler gleichzeitig
 const KANAL='ohrwurm/q7v2kd9m/lied',VERMITTLER=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
-const leitung=(hoer)=>{const T=new TextEncoder(),K=[];let aus=false;
+const leitung=(hoer,bereit)=>{const T=new TextEncoder(),K=[],zuletzt=[];let aus=false;
  const text=s=>{const b=T.encode(s);return [b.length>>8,b.length&255,...b]},paket=(art,k)=>{const l=[];let n=k.length;do{let b=n%128;n=n/128|0;l.push(n?b|128:b)}while(n);return new Uint8Array([art,...l,...k])};
- VERMITTLER.forEach((u,i)=>{let ping,wieder=1000;const auf=()=>{if(aus)return;let w,rest=new Uint8Array(0);try{w=new WebSocket(u,'mqtt')}catch{return}w.binaryType='arraybuffer';K[i]=null;
+ VERMITTLER.forEach((u,i)=>{let ping,wieder=1000;const auf=()=>{if(aus)return;let w,rest=new Uint8Array(0);try{w=new WebSocket(u,'mqtt')}catch{return}w.binaryType='arraybuffer';K[i]=null;zuletzt[i]=Date.now();
   w.onopen=()=>w.send(paket(0x10,[...text('MQTT'),4,2,0,45,...text('ow'+Math.random().toString(36).slice(2,12))]));
-  w.onmessage=e=>{const n=new Uint8Array(e.data),a=new Uint8Array(rest.length+n.length);a.set(rest);a.set(n,rest.length);let p=0;
+  w.onmessage=e=>{zuletzt[i]=Date.now();const n=new Uint8Array(e.data),a=new Uint8Array(rest.length+n.length);a.set(rest);a.set(n,rest.length);let p=0;
    while(p+1<a.length){let l=0,m=1,q=p+1,b;do{if(q>=a.length){l=-1;break}b=a[q++];l+=(b&127)*m;m*=128}while(b&128);if(l<0||q+l>a.length)break;const k=a.subarray(q,q+l),art=a[p]>>4;p=q+l;
-    if(art==2&&k[1]==0){K[i]=w;wieder=1000;if(hoer)w.send(paket(0x82,[0,1,...text(KANAL),0]));clearInterval(ping);ping=setInterval(()=>{try{w.send(new Uint8Array([0xC0,0]))}catch{}},30000)}
+    if(art==2&&k[1]==0){K[i]=w;wieder=1000;if(hoer)w.send(paket(0x82,[0,1,...text(KANAL),0]));clearInterval(ping);ping=setInterval(()=>{if(Date.now()-zuletzt[i]>38000)return w.close();try{w.send(new Uint8Array([0xC0,0]))}catch{}},15000);bereit?.()}
     if(art==3&&hoer){const t=k[0]*256+k[1];hoer(new TextDecoder().decode(k.subarray(2+t)))}}
    rest=a.slice(p)};
-  w.onclose=()=>{clearInterval(ping);K[i]=null;if(!aus)setTimeout(auf,wieder=Math.min(15000,wieder*1.7))};w.onerror=()=>{}};auf()});
+  const frist=setTimeout(()=>{if(!K[i])w.close()},9000);w.onclose=()=>{clearTimeout(frist);clearInterval(ping);K[i]=null;if(!aus)setTimeout(auf,wieder=Math.min(15000,wieder*1.7))};w.onerror=()=>{}};auf()});
  return {sende:m=>{const b=paket(0x30,[...text(KANAL),...T.encode(m)]);let n=0;for(const w of K)if(w?.readyState==1){w.send(b);n++}return n},offen:()=>K.filter(w=>w?.readyState==1).length,zu:()=>{aus=true;K.forEach(w=>w?.close())}}};
-let draht;const sende=n=>{const t0=Date.now();let oft=0;const los=()=>{if(gewaehlt!=n||oft>7||Date.now()-t0>90000)return;if(draht?.sende(n+'.'+t0))oft++;setTimeout(los,oft?2500:700)};los()};
+const ICH=Math.random().toString(36).slice(2,6);
+const melde=()=>{const e=feed.children[jetzt];if(feed.classList.contains('an')&&!document.hidden)draht?.sende('da.'+ICH+'.'+(e?.dataset.n||0)+'.'+Math.round(performance.now()-seit))};setInterval(melde,4000);
+let draht;const sende=n=>{const t0=Date.now();let oft=0;const los=()=>{if(gewaehlt!=n||oft>50||Date.now()-t0>240000)return;if(draht?.sende(n+'.'+t0))oft++;setTimeout(los,!oft?600:oft<6?1500:4500)};los()};
 feed.addEventListener('scroll',schau,{passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)seit=performance.now()});
 addEventListener('resize',()=>{const e=feed.children[jetzt];if(e&&feed.classList.contains('an'))feed.scrollTop=e.offsetTop});
@@ -364,12 +368,12 @@ const wdauer=()=>(Date.now()-wseit)/1000,wreihe=v=>1100*(19000/1100)**((v-W0)/(1
 const wmale=()=>{see.classList.toggle('an2',!!wc);see.classList.toggle('bereit',wstand=='bereit'||wstand=='offen');see.classList.toggle('offen',wstand=='offen');
  const t=$('wtipp');if(t.hidden)return;const test='<br><button id="wtest">Nur ein Handy? Testsong nehmen</button>';
  const h=!wc?'<b>1. Tippe auf Abspielen</b>Danach liegt das Handy einfach offen am Tisch.'
- :!wstand?'<b>2. Songs am anderen Handy</b>rielixx.github.io/ohrwurm öffnen, bei einem Song 8 Sekunden bleiben, dann wild weiterwischen.'+test
- :wstand=='laedt'?`<b>Song kommt an</b>${wsong[1]}. Er mischt sich gerade leise unter den Wal.`
+ :!wstand?'<b>2. Songs am anderen Handy</b>rielixx.github.io/ohrwurm öffnen, bei einem Song 5 bis 8 Sekunden bleiben, dann weiterwischen.<div id="wnetz"></div>'+test
+ :wstand=='laedt'?`<b>${wsong[1]} ist da</b>Er mischt sich gerade leise unter den Wal. Gleich geht der Stern auf.`
  :wstand=='bereit'?'<b>3. Der Stern leuchtet</b>Links neben dem Mond. Jetzt beide Handys in den Flugmodus, dann auf den Wal tippen.'
  :wv<1?'<b>4. Tempo auf 1 ziehen</b>Der orange Regler, ganz nach rechts.'
  :!gespult?'<b>5. Zurückspulen</b>Zieh den weißen Punkt auf der Zeitleiste ganz nach links.'
- :'<b>Fertig</b>Neue Runde: 1 Sekunde auf den Mond drücken.';if(t.innerHTML!=h){t.innerHTML=h;const b=$('wtest');if(b)b.onclick=()=>empfange(zufall(L)[0][0])}};
+ :'<b>Fertig</b>Neue Runde: 1 Sekunde auf den Mond drücken.';if(t.dataset.h!=h){t.dataset.h=h;t.innerHTML=h;const b=$('wtest');if(b)b.onclick=()=>empfange(zufall(L)[0][0])}};
 const wzu=(p,v,s)=>{const t=wc.currentTime;p.cancelScheduledValues(t);p.setValueAtTime(p.value,t);p.linearRampToValueAtTime(v,t+s)};
 const wstarte=()=>{if(wc)return;try{navigator.audioSession&&(navigator.audioSession.type='playback')}catch{}
  wc=new (self.AudioContext||self.webkitAudioContext)();wc.resume();const K=wc,sr=K.sampleRate,G=(v,z)=>{const g=K.createGain();g.gain.value=v;g.connect(z);return g};
@@ -392,11 +396,13 @@ const quelle=(y,wo,s)=>{y.q?.stop(wc.currentTime+.09);if(y.h){wzu(y.h.gain,0,.08
 const lage=(p,s)=>{const y={p,g:wc.createGain(),f:wc.createBiquadFilter()};y.f.type='lowpass';y.f.frequency.value=wreihe(wv);y.g.gain.value=0;y.f.connect(y.g);y.g.connect(wg);y.g.connect(wnass);quelle(y,wdauer()*W0,.05);
  for(const a of lagen){wzu(a.g.gain,0,s);setTimeout(()=>{try{a.q.stop()}catch{}},s*1000+200)}wzu(y.g.gain,1,s);lagen=[y]};
 const empfange=async n=>{const x=nach(n);if(!wc||!x||wstand=='offen'||wsong==x)return;wsong=x;wstand='laedt';wmale();const id=wid,c=++wneu;
- for(let v=0;v<6;v++)try{const p=await wlade(await such(x));if(id!=wid||c!=wneu||wstand=='offen')return;lage(p,9);setTimeout(()=>{if(id==wid&&c==wneu&&wstand=='laedt'){wstand='bereit';wmale()}},9200);return}catch{await new Promise(r=>setTimeout(r,1500));if(id!=wid||c!=wneu)return}
+ for(let v=0;v<6;v++)try{const p=await wlade(await such(x));if(id!=wid||c!=wneu||wstand=='offen')return;lage(p,7);setTimeout(()=>{if(id==wid&&c==wneu&&wstand=='laedt'){wstand='bereit';wmale()}},7200);return}catch{await new Promise(r=>setTimeout(r,1500));if(id!=wid||c!=wneu)return}
  wsong=null;wstand='';wmale()};
-const nachricht=t=>{const m=/^(\d\d)\.(\d+)$/.exec(t||'');if(!m||letzte.has(t))return;letzte.add(t);empfange(+m[1])};
+let andere=null;const nachricht=t=>{const g=/^da\.(\w+)\.(\d+)\.(\d+)$/.exec(t||'');if(g){andere={n:+g[2],seit:Date.now()-g[3],da:Date.now()};see.classList.add('besuch');return}
+ const m=/^(\d\d)\.(\d+)$/.exec(t||'');if(!m||letzte.has(t))return;letzte.add(t);empfange(+m[1])};
 const hoere=id=>{es?.zu();es=leitung(t=>{if(id==wid)nachricht(t)})};
-const wticke=()=>{const t=performance.now(),d=(t-wtick)/1000,D=wdauer();wtick=t;if(!amEnde){bandZeit+=d*wv/W0;if(bandZeit>=D)amEnde=true}if(amEnde)bandZeit=D;
+const verbindung=()=>{const o=es?.offen()||0,b=andere&&Date.now()-andere.da<13000;see.classList.toggle('besuch',!!b);const v=$('wnetz');if(!v)return;const x=b&&nach(andere.n);v.innerHTML=(o?'Dieses Handy: verbunden':'Dieses Handy: <u>keine Verbindung</u>')+'<br>'+(!b?'Anderes Handy: <u>nicht zu sehen</u>':'Anderes Handy: verbunden, '+(x?'bei „'+x[1]+'“ seit '+Math.round((Date.now()-andere.seit)/1000)+' s':'noch auf der Startseite'))};
+const wticke=()=>{verbindung();const t=performance.now(),d=(t-wtick)/1000,D=wdauer();wtick=t;if(!amEnde){bandZeit+=d*wv/W0;if(bandZeit>=D)amEnde=true}if(amEnde)bandZeit=D;
  const s=$('spule');s.max=Math.max(.1,D);s.value=bandZeit;s.style.setProperty('--p',Math.min(100,bandZeit/Math.max(.1,D)*100)+'%');$('uhr').textContent=amEnde?'läuft seit '+uhrzeit(wseit):uhrzeit(wseit+bandZeit*1000);$('dauer').textContent=amEnde?zeit(D):zeit(bandZeit)+' / '+zeit(D)};
 const tempo=v=>{if(v>.965)v=1;const war=wv;wv=v;const t=wc.currentTime,y=lagen[0],d=(v-W0)/(1-W0);if(y){y.q.playbackRate.setTargetAtTime(v,t,.06);y.f.frequency.setTargetAtTime(wreihe(v),t,.06)}
  wruf.gain.setTargetAtTime(Math.max(0,1-d*2.2),t,.1);wmeer.gain.setTargetAtTime(.22*(1-d),t,.1);wnass.gain.setTargetAtTime(.55*(1-d)**1.5,t,.1);
@@ -407,7 +413,7 @@ let spulT=0;$('spule').addEventListener('input',e=>{bandZeit=+e.target.value<wda
 $('spule').addEventListener('change',()=>{if(lagen[0])quelle(lagen[0],bandZeit*W0,.05);if(bandZeit<1){gespult=true;wmale()}});
 $('wplay').onclick=wstarte;
 $('tier').addEventListener('click',()=>{if(!wc)return;$('blasen').innerHTML=[0,1,2,3,4].map(i=>`<circle class="blase" cx="${52+i*9}" cy="${392-i*7}" r="${3+i%3*2}" style="animation-delay:${i*.18}s"/>`).join('');if(wstand=='bereit'){wstand='offen';$('wname').children[0].textContent=wsong[1];$('wname').children[1].textContent=wsong[2];wmale()}});
-halten($('mond'),()=>{if(!wc)return;wid++;wneu++;clearInterval(wuhr);clearTimeout(klarZeit);es?.zu();es=null;const a=wc;wzu(wg.gain,0,.4);setTimeout(()=>a.close(),700);wc=null;lagen=[];wstand='';wsong=null;gespult=false;wv=W0;amEnde=true;$('tempo').value=W0;$('tempo').style.setProperty('--p','0%');$('tz').textContent='0,25';$('tx').textContent='Tempo 0,25';$('wt').textContent='Buckelwal vor Island';$('spule').disabled=true;$('wal').style.setProperty('--d',0);see.classList.remove('klar');wmale()});
+halten($('mond'),()=>{if(!wc)return;wid++;wneu++;clearInterval(wuhr);clearTimeout(klarZeit);es?.zu();es=null;const a=wc;wzu(wg.gain,0,.4);setTimeout(()=>a.close(),700);wc=null;lagen=[];wstand='';wsong=null;andere=null;see.classList.remove('besuch');gespult=false;wv=W0;amEnde=true;$('tempo').value=W0;$('tempo').style.setProperty('--p','0%');$('tz').textContent='0,25';$('tx').textContent='Tempo 0,25';$('wt').textContent='Buckelwal vor Island';$('spule').disabled=true;$('wal').style.setProperty('--d',0);see.classList.remove('klar');wmale()});
 
 /* ---------- Soundcheck ---------- */
 const sortiert=[...L].sort((a,b)=>a[0]-b[0]),spieler=new Audio();
@@ -417,7 +423,8 @@ $('liste').onclick=e=>{const b=e.target.closest('button');if(b){spieler.pause();
 $('alle').onclick=async()=>{$('alle').disabled=true;for(const x of sortiert){const neu=!merk[x[0]];await teste(x,0,x==sortiert[0]);if(neu)await new Promise(r=>setTimeout(r,3000))}const n=$('liste').querySelectorAll('.ok').length;$('alle').textContent=n+' von 80 passen, noch einmal prüfen';$('alle').disabled=false};
 
 /* ---------- Ansicht ---------- */
-const ansicht=()=>{const h=location.hash.slice(1)||document.documentElement.dataset.v,z=h=='ueben'?'radio':h=='wal'||h=='wal-ueben'?'wal':['radio','probe'].includes(h)?h:'feed';document.querySelectorAll('main').forEach(m=>m.classList.toggle('an',m.id==z));if(z=='feed'){if(!feed.children.length)karten();draht??=leitung()}else if(z=='radio'){$('tipp').hidden=h!='ueben';male();document.title='Kurzwelle';try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}}else if(z=='wal'){$('wtipp').hidden=h!='wal-ueben';document.title='Buckelwal';wmale()}};
+const ansicht=()=>{const h=location.hash.slice(1)||document.documentElement.dataset.v,z=h=='ueben'?'radio':h=='wal'||h=='wal-ueben'?'wal':['radio','probe'].includes(h)?h:'feed';document.querySelectorAll('main').forEach(m=>m.classList.toggle('an',m.id==z));if(z=='feed'){if(!feed.children.length)karten();draht??=leitung(null,melde)}else if(z=='radio'){$('tipp').hidden=h!='ueben';male();document.title='Kurzwelle';try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}}else if(z=='wal'){$('wtipp').hidden=h!='wal-ueben';document.title='Buckelwal';wmale()}};
 addEventListener('hashchange',ansicht);ansicht();
+const FASSUNG='31170747';fetch(document.documentElement.dataset.v?'../fassung.txt?'+Date.now():'fassung.txt?'+Date.now(),{cache:'no-store'}).then(a=>a.ok?a.text():'').then(t=>{t=t.trim();if(t&&t!=FASSUNG&&!location.search.includes('f='+t))location.replace(location.pathname+'?f='+t+location.hash)}).catch(()=>{});
 }
 </script></body></html>
