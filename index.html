@@ -40,6 +40,8 @@ p,h1,h2{margin:0}
 #kasten{height:100%;max-width:560px;margin:0 auto;padding:18px 18px 22px;display:grid;grid-template-rows:minmax(90px,1fr) auto auto auto;gap:18px;background:linear-gradient(100deg,#f3f0e8,#e6e2d6)}
 #gitter{border-radius:10px;background:radial-gradient(circle,#2a2823 0 2.5px,#fff9 2.9px 3.5px,transparent 3.7px) 50% 50%/14px 14px;position:relative}
 #lampe{position:absolute;right:2px;top:2px;width:26px;height:26px;border-radius:50%;background:#e9e5da;display:grid;place-items:center}
+#tipp{position:absolute;inset:12px 34px 12px 12px;background:#fffdf7;border-radius:8px;padding:12px 14px;overflow:auto;align-content:center;font-size:17px;line-height:1.3}@media(max-height:680px){#tipp{inset:4px 30px 4px 4px;padding:6px 10px;font-size:15px;line-height:1.22}#tipp b{font-size:20px!important;margin-bottom:3px!important}}
+#tipp b{display:block;font:400 25px/1.1 Anton,Impact,sans-serif;margin-bottom:6px}
 #lampe::after{content:"";width:12px;height:12px;border-radius:50%;background:#8b867a;box-shadow:inset 0 1px 2px #0006}
 #lampe.warm::after{background:#ffb52b;animation:pu .5s infinite alternate}#lampe.gut::after{background:#36c46a;box-shadow:0 0 9px #36c46a}#lampe.weg::after{background:#ff4b1f;box-shadow:0 0 9px #ff4b1f}
 @keyframes pu{to{opacity:.35}}
@@ -55,7 +57,7 @@ p,h1,h2{margin:0}
 #werk small{font:500 17px Barlow,sans-serif}
 #titel{position:absolute;inset:0 0 38% 0;display:grid;place-content:center;text-align:center;padding:8px 14px;opacity:0;transition:opacity 1.8s 2.9s;pointer-events:none}
 #titel b{font:400 clamp(28px,8.6vw,44px)/1.06 Anton,Impact,sans-serif;text-wrap:balance}#titel span{font-size:19px;margin-top:6px}
-.empfang #titel{opacity:1}.empfang #band,.empfang #nadel{opacity:0}#band{transition:opacity .8s}
+.empfang #titel{opacity:1}.empfang #band,.empfang #nadel{opacity:0}#band{transition:opacity .8s,transform .12s linear}
 #tasten{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px}
 #tasten button{height:48px;border-radius:5px;background:linear-gradient(#fffdf7,#dcd7c9);box-shadow:0 3px 0 #a7a190,0 4px 6px #0003;font-size:17px}
 #tasten button:active,#tasten button.an{transform:translateY(3px);box-shadow:0 0 0 #a7a190;background:#d2ccbc}
@@ -68,10 +70,10 @@ p,h1,h2{margin:0}
 #kf .k{width:min(32vw,19vh,150px)}#kf .k>i{background:linear-gradient(140deg,#fbf8f0,#cbc5b5)}
 </style>
 <main id="radio"><div id="kasten">
- <div id="gitter"><div id="lampe"></div></div>
+ <div id="gitter"><div id="lampe"></div><div id="tipp" hidden aria-live="polite"></div></div>
  <div id="glas"><div id="band"></div><div id="nadel"></div><div id="titel"><b></b><span></span></div><div id="werk"><span id="mhz">0,00</span><small>MHz</small></div></div>
  <div id="tasten"></div>
- <div id="kn"><div class="kn"><div class="k" id="grob" tabindex="0" role="slider" aria-label="Grob" aria-valuemin="0" aria-valuemax="31"><i></i></div>grob</div><div class="kn" id="kf"><div class="k" id="fein" tabindex="0" role="slider" aria-label="Fein" aria-valuemin="0" aria-valuemax="99"><i></i></div>fein</div></div>
+ <div id="kn"><div class="kn"><div class="k" id="grob" tabindex="0" role="slider" aria-label="Tag" aria-valuemin="0" aria-valuemax="31"><i></i></div>Tag</div><div class="kn" id="kf"><div class="k" id="fein" tabindex="0" role="slider" aria-label="Monat" aria-valuemin="0" aria-valuemax="12"><i></i></div>Monat</div></div>
 </div></main>
 
 <style>
@@ -221,43 +223,64 @@ const zu=(p,v,s)=>{const t=ac.currentTime;p.cancelScheduledValues(t);p.setValueA
 const klick=()=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=140;o.type='square';g.gain.setValueAtTime(.16,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.03);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.04)};
 
 /* ---------- Radio: Bedienung ---------- */
-let seitFang=0,grob=0,fein=0,ziffern='',wahl,puffer,art2,ort,gedreht={},ruhe,lauf=0,faengt;
+let seitFang=0,grob=0,fein=0,ziffern='',zifferZeit=0,wahl,puffer,stand='',art2,ort,gedreht={},ruhe,heim,lauf=0,ein=false;
 const kasten=$('kasten'),lampe=c=>$('lampe').className=c||'';
 const PX=300,ORTE='Wien Prag Paris Beromünster Hilversum Lissabon Oslo Tanger Luxemburg Kairo Sofia Triest Reykjavík Athen Havanna Graz Tokio Riga Quito Belgrad Rom Bern Dakar Malta Warschau Kalundborg Neapel Bogotá Linz Kyoto Monte-Carlo'.split(' ');
 $('band').innerHTML=Array.from({length:321},(_,i)=>`<i class="${i%10?'':'g'}" style="left:${i*PX/10}px"></i>`+(i%10?'':`<b style="left:${i*PX/10}px">${i/10}</b>`)).join('')+ORTE.map((o,i)=>`<span style="left:${(i+.28+(i*.37%.5))*PX}px">${o}</span>`).join('');
 const hier=()=>ort&&grob==ort[0]&&fein==ort[1];
-const male=()=>{$('band').style.transform=`translateX(${-(grob+fein/100)*PX}px)`;$('mhz').textContent=grob+','+String(fein).padStart(2,'0');$('grob').ariaValueNow=grob;$('fein').ariaValueNow=fein;kasten.classList.toggle('empfang',!!hier())};
-const mische=()=>{if(!ac||!aus.gain.value&&!gedreht.an)return;art=grob;const h=hier(),nah=Math.max(0,1-Math.abs(fein-(35+grob*17%55))/7);
- zu(rausch.gain,h?0:.32-nah*.12,h?2.6:.12);zu(nebenG.gain,h?0:.05+nah*.4,.15);rauschF.frequency.setTargetAtTime(1200+(fein*53+grob*211)%1500,ac.currentTime,.08);
- zu(liedG.gain,h?1:0,h?.9:.08);if(art2=='el')el.muted=!h;if(!h&&ort&&art2=='wort')speechSynthesis.cancel()};
-const zurueck=()=>{ort=null;art2=null;try{lied?.stop()}catch{}lied=null;el.muted=true;zu(liedG.gain,0,.05);liedF.frequency.cancelScheduledValues(0)};
-const drehe=(w,s)=>{if(!ac||!gedreht.an)return;if(ort&&performance.now()-seitFang<3200)zurueck();if(w=='grob')grob=Math.min(31,Math.max(0,grob+s));else fein=(fein+s+100)%100;gedreht[w]=1;male();mische();klick();try{navigator.vibrate?.(5)}catch{}
+const hinweis=()=>{const t=$('tipp');if(t.hidden)return;t.innerHTML=
+ !ziffern?'<b>1. Nummer tippen</b>Zwei Zahlen, die vom anderen Handy. Zum Üben: 1 und dann 4.'
+ :ziffern.length<2?'<b>Noch eine Zahl</b>Die Nummer hat immer zwei Stellen.'
+ :!wahl?'<b>Diese Nummer gibt es nicht</b>Es geht von 10 bis 89. Tippe einfach neu.'
+ :stand=='laedt'&&!gedreht.grob?'<b>Song wird geladen</b>Gleich wird die Lampe oben grün.'
+ :ort?(hier()?'<b>Da ist er</b>Dreh weg und wieder zurück. Neue Runde: einfach die nächste Nummer tippen.':'<b>Weggedreht</b>Dreh zurück auf '+ort[0]+','+String(ort[1]).padStart(2,'0')+'.')
+ :!gedreht.grob||!grob?'<b>2. Links den Tag</b>Finger auf den großen Knopf und im Kreis ziehen. Antippen rechts oder links geht einen Schritt weiter.'
+ :!gedreht.fein||!fein?'<b>3. Rechts den Monat</b>Genauso, bis im Fenster dein Datum steht, z. B. 14,07.'
+ :'<b>4. Finger weg</b>Kurz warten, dann kommt der Song.'};
+const male=()=>{$('band').style.transform=`translateX(${-(grob+fein/13)*PX}px)`;$('mhz').textContent=grob+','+String(fein).padStart(2,'0');$('grob').ariaValueNow=grob;$('fein').ariaValueNow=fein;kasten.classList.toggle('empfang',!!hier());hinweis()};
+const mische=()=>{if(!ac||!ein)return;art=grob;const h=hier(),q=(grob*5+fein)%7,nah=q==0?1:q==1||q==6?.35:0;
+ zu(rausch.gain,h?0:.32-nah*.12,h?2.6:.12);zu(nebenG.gain,h?0:.05+nah*.4,.15);rauschF.frequency.setTargetAtTime(1200+(fein*330+grob*211)%1500,ac.currentTime,.08);
+ zu(liedG.gain,h?1:0,h?.9:.08);if(art2=='el')el.muted=!h;if(!h&&art2=='wort')speechSynthesis.cancel()};
+const loesen=()=>{ort=null;art2=null;try{lied?.stop()}catch{}lied=null;el.muted=true;if(ac){zu(liedG.gain,0,.05);liedF.frequency.cancelScheduledValues(0)}try{speechSynthesis.cancel()}catch{}};
+const heimwaerts=()=>{clearTimeout(heim);if(!gedreht.grob&&!gedreht.fein){grob=fein=0;male();mische()}};
+const drehe=(w,s)=>{if(!ein)return;if(!gedreht.grob&&!gedreht.fein){clearTimeout(heim);grob=fein=0}
+ if(ort&&performance.now()-seitFang<3400)loesen();
+ if(w=='grob')grob=Math.min(31,Math.max(0,grob+s));else fein=Math.min(12,Math.max(0,fein+s));gedreht[w]=1;male();mische();klick();try{navigator.vibrate?.(5)}catch{}
  if(!hier()){pfeif.frequency.cancelScheduledValues(ac.currentTime);pfeif.frequency.setValueAtTime(400+Math.random()*1800,ac.currentTime);pfeif.frequency.exponentialRampToValueAtTime(180+Math.random()*2400,ac.currentTime+.35);zu(pfeifG.gain,.05,.02);setTimeout(()=>ac&&zu(pfeifG.gain,0,.3),60)}warte()};
-let haelt=0;const warte=()=>{clearTimeout(ruhe);if(ort||!wahl||haelt||!gedreht.fein||fein<1||fein>12||grob<1||grob>31)return;ruhe=setTimeout(fang,gedreht.grob?2200:4500)};
-const fang=()=>{if(ort)return;ort=[grob,fein];seitFang=performance.now();const x=wahl;$('titel').children[0].textContent=x[1];$('titel').children[1].textContent=x[2];
+const finger=new Set();
+const warte=()=>{clearTimeout(ruhe);if(ort||!wahl||finger.size||!grob||!fein)return;ruhe=setTimeout(()=>fang(0),gedreht.grob&&gedreht.fein?1700:4000)};
+const fang=n=>{if(ort||!wahl)return;if(stand=='laedt'&&n<48){ruhe=setTimeout(()=>fang(n+1),250);return}
+ ac.resume();ort=[grob,fein];seitFang=performance.now();const x=wahl;$('titel').children[0].textContent=x[1];$('titel').children[1].textContent=x[2];
  pfeif.frequency.cancelScheduledValues(ac.currentTime);pfeif.frequency.setValueAtTime(1500,ac.currentTime);pfeif.frequency.exponentialRampToValueAtTime(40,ac.currentTime+1.6);zu(pfeifG.gain,.07,.1);setTimeout(()=>ac&&zu(pfeifG.gain,0,.5),1100);
- if(puffer){art2='puffer';lied=ac.createBufferSource();lied.buffer=puffer;lied.loop=true;const t=ac.currentTime+.5;lied.playbackRate.setValueAtTime(.42,t);lied.playbackRate.setValueAtTime(.42,t+1.7);lied.playbackRate.linearRampToValueAtTime(1,t+4);liedF.frequency.setValueAtTime(600,t);liedF.frequency.setValueAtTime(600,t+1.5);liedF.frequency.exponentialRampToValueAtTime(18000,t+4.4);lied.connect(liedF);lied.start(t)}
- else if(merk[x[0]]&&navigator.onLine){art2='el';el.currentTime=0;let r=.5;const o=ort;el.playbackRate=r;const z=setInterval(()=>{if(ort!=o)return clearInterval(z);r=Math.min(1,r+.02);el.playbackRate=r;if(r>=1)clearInterval(z)},120);el.play().catch(()=>sprich(x))}
+ if(stand=='puffer'){art2='puffer';lied=ac.createBufferSource();lied.buffer=puffer;lied.loop=true;const t=ac.currentTime+.5;lied.playbackRate.setValueAtTime(.42,t);lied.playbackRate.setValueAtTime(.42,t+1.7);lied.playbackRate.linearRampToValueAtTime(1,t+4);liedF.frequency.setValueAtTime(600,t);liedF.frequency.setValueAtTime(600,t+1.5);liedF.frequency.exponentialRampToValueAtTime(18000,t+4.4);lied.connect(liedF);lied.start(t)}
+ else if(stand=='el'){art2='el';el.currentTime=0;let v=.5;const o=ort;el.playbackRate=v;const z=setInterval(()=>{if(ort!=o)return clearInterval(z);v=Math.min(1,v+.02);el.playbackRate=v;if(v>=1)clearInterval(z)},120);el.play().catch(()=>sprich(x))}
  else sprich(x);
  male();mische();try{navigator.vibrate?.([30,900,60])}catch{}};
 const sprich=x=>{art2='wort';try{const u=new SpeechSynthesisUtterance(`Hier ist die Kurzwelle auf ${ort[0]} Komma ${String(ort[1]).padStart(2,'0').split('').map(z=>z=='0'?'null':z).join(' ')}. Nur für dich: ${x[1]}, von ${x[2]}.`);u.lang='de-DE';u.rate=.86;u.pitch=.8;const o=ort;setTimeout(()=>{if(ort==o)speechSynthesis.speak(u)},2600)}catch{}};
-const lade=async x=>{const l=++lauf;puffer=null;lampe('warm');try{const m=await such(x);if(l!=lauf)return;
-  try{const a=await fetch(m.u);if(!a.ok)throw 0;const p=await ac.decodeAudioData(await a.arrayBuffer());if(l==lauf)puffer=p}
-  catch{await new Promise((ja,nein)=>{el.oncanplay=ja;el.onerror=nein;el.muted=true;el.src=m.u;el.play().catch(()=>{});setTimeout(nein,7000)})}
-  if(l==lauf)lampe('gut')}catch{if(l==lauf)lampe('weg')}};
-const taste=z=>{an();klick();gedreht.an=1;kasten.classList.add('strom');document.querySelectorAll('#tasten .an').forEach(e=>e.classList.remove('an'));$('t'+z).classList.add('an');zu(aus.gain,.9,.7);
- if(!gedreht.grob&&!gedreht.fein&&!ort){ziffern=(ziffern.length>1?'':ziffern)+z;grob=+ziffern[0];fein=ziffern[1]?+ziffern[1]*10:0;wahl=null;if(ziffern[1]){wahl=nach(+ziffern);if(wahl)lade(wahl);else lampe('weg')}}
- else if(!ort){}else{grob=z*3;fein=50}
+const lade=async x=>{const l=++lauf;puffer=null;stand='laedt';lampe('warm');hinweis();const fertig=(s,c)=>{if(l!=lauf)return;stand=s;lampe(c);hinweis()};
+ try{const m=await such(x);if(l!=lauf)return;
+  try{const a=await fetch(m.u);if(!a.ok)throw 0;const p=await ac.decodeAudioData(await a.arrayBuffer());if(l!=lauf)return;puffer=p;fertig('puffer','gut')}
+  catch{await new Promise((ja,nein)=>{el.oncanplay=ja;el.onerror=nein;el.muted=true;el.src=m.u;el.play().catch(()=>{});setTimeout(nein,7000)});fertig('el','gut')}}
+ catch{fertig('weg','weg')}};
+const taste=z=>{an();klick();const t=performance.now(),mitten=wahl&&(gedreht.grob||gedreht.fein)&&!ort,schnell=t-zifferZeit<1600;
+ if(!ein){ein=true;kasten.classList.add('strom');zu(aus.gain,.9,.7)}
+ document.querySelectorAll('#tasten .an').forEach(e=>e.classList.remove('an'));$('t'+z).classList.add('an');
+ if(mitten&&!schnell){zifferZeit=t;taste.vor=z;return} // einzelner Druck mitten im Drehen ändert nichts
+ if(mitten)ziffern=String(taste.vor);else if(ziffern.length>1||t-zifferZeit>4000||gedreht.grob||gedreht.fein)ziffern='';zifferZeit=t;taste.vor=z;
+ clearTimeout(ruhe);clearTimeout(heim);loesen();gedreht={};ziffern+=z;wahl=null;stand='';grob=0;fein=+ziffern;
+ if(ziffern.length>1){wahl=nach(+ziffern);heim=setTimeout(heimwaerts,1800);if(wahl)lade(wahl);else{lauf++;lampe('weg')}}else{lauf++;lampe()}
  male();mische()};
-const still=()=>{lauf++;clearTimeout(ruhe);if(ac){klick();zu(aus.gain,0,.15);try{lied?.stop()}catch{}liedG.gain.cancelScheduledValues(0);liedG.gain.value=0;liedF.frequency.cancelScheduledValues(0)}el.muted=true;try{speechSynthesis.cancel()}catch{}
- grob=fein=0;ziffern='';wahl=puffer=art2=ort=lied=null;gedreht={};kasten.className='';lampe();document.querySelectorAll('#tasten .an').forEach(e=>e.classList.remove('an'));male()};
+const still=()=>{lauf++;clearTimeout(ruhe);clearTimeout(heim);if(ac){klick();zu(aus.gain,0,.15)}loesen();
+ ein=false;grob=fein=0;ziffern='';wahl=puffer=null;stand='';gedreht={};finger.clear();kasten.className='';lampe();document.querySelectorAll('#tasten .an').forEach(e=>e.classList.remove('an'));male()};
 $('tasten').innerHTML=[1,2,3,4,5,6,7,8,9,0].map(z=>`<button id="t${z}">${z}</button>`).join('')+'<button id="aus">Aus</button>';
 [1,2,3,4,5,6,7,8,9,0].forEach(z=>$('t'+z).onclick=()=>taste(z));$('aus').onclick=still;
-for(const w of['grob','fein']){const k=$(w);let a,rest=0,rot=0,tz=0;const win=e=>{const r=k.getBoundingClientRect();return Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)*180/Math.PI};
- k.addEventListener('pointerdown',e=>{k.setPointerCapture(e.pointerId);a=win(e);tz=e.timeStamp;haelt++;clearTimeout(ruhe);e.preventDefault()});
- k.addEventListener('pointermove',e=>{if(a==null)return;const n=win(e);let d=n-a;if(d>180)d-=360;if(d<-180)d+=360;const v=Math.abs(d)/Math.max(1,e.timeStamp-tz);a=n;tz=e.timeStamp;rot+=d;rest+=d*(w=='fein'&&v>.45?2:1);k.firstElementChild.style.setProperty('--w',rot+'deg');const s=w=='grob'?15:12;while(Math.abs(rest)>=s){drehe(w,Math.sign(rest));rest-=Math.sign(rest)*s}});
- const los=()=>{if(a==null)return;a=null;haelt=Math.max(0,haelt-1);warte()};k.addEventListener('pointerup',los);k.addEventListener('pointercancel',los);
- k.addEventListener('keydown',e=>{const s={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(s){e.preventDefault();rot+=s*12;k.firstElementChild.style.setProperty('--w',rot+'deg');drehe(w,s)}})}
+for(const w of['grob','fein']){const k=$(w),grad=w=='grob'?14:26;let id=null,a,rest=0,rot=0,weg=0,t0=0;const win=e=>{const r=k.getBoundingClientRect();return Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)*180/Math.PI},zeiger=()=>k.firstElementChild.style.setProperty('--w',rot+'deg');
+ const schritt=s=>{rot+=s*grad;zeiger();drehe(w,s)};
+ k.addEventListener('pointerdown',e=>{e.preventDefault();if(id!=null)return;id=e.pointerId;try{k.setPointerCapture(id)}catch{}a=win(e);weg=0;t0=performance.now();finger.add(w);clearTimeout(ruhe)});
+ k.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;const n=win(e);let d=n-a;if(d>180)d-=360;if(d<-180)d+=360;a=n;weg+=Math.abs(d);rot+=d;rest+=d;zeiger();while(Math.abs(rest)>=grad){const s=Math.sign(rest);drehe(w,s);rest-=s*grad}});
+ const los=e=>{if(e.pointerId!==id)return;id=null;finger.delete(w);if(e.type=='pointerup'&&weg<8&&performance.now()-t0<450){const r=k.getBoundingClientRect();schritt(e.clientX>r.left+r.width/2?1:-1)}warte()};
+ for(const n of['pointerup','pointercancel','lostpointercapture'])k.addEventListener(n,los);
+ k.addEventListener('keydown',e=>{const s={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(s){e.preventDefault();schritt(s)}})}
 
 /* ---------- Soundcheck ---------- */
 const sortiert=[...L].sort((a,b)=>a[0]-b[0]),spieler=new Audio();
@@ -267,7 +290,7 @@ $('liste').onclick=e=>{const b=e.target.closest('button');if(b){spieler.pause();
 $('alle').onclick=async()=>{$('alle').disabled=true;for(const x of sortiert){const neu=!merk[x[0]];await teste(x,0,x==sortiert[0]);if(neu)await new Promise(r=>setTimeout(r,3000))}const n=$('liste').querySelectorAll('.ok').length;$('alle').textContent=n+' von 80 passen, noch einmal prüfen';$('alle').disabled=false};
 
 /* ---------- Ansicht ---------- */
-const ansicht=()=>{const h=location.hash.slice(1),z=['radio','probe'].includes(h)?h:'feed';document.querySelectorAll('main').forEach(m=>m.classList.toggle('an',m.id==z));if(z=='feed'){if(!feed.children.length)karten()}else if(z=='radio'){male();document.title='Kurzwelle';try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}}};
+const ansicht=()=>{const h=location.hash.slice(1),z=h=='ueben'?'radio':['radio','probe'].includes(h)?h:'feed';document.querySelectorAll('main').forEach(m=>m.classList.toggle('an',m.id==z));if(z=='feed'){if(!feed.children.length)karten()}else if(z=='radio'){$('tipp').hidden=h!='ueben';male();document.title='Kurzwelle';try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}}};
 addEventListener('hashchange',ansicht);ansicht();
 }
 </script></body></html>
