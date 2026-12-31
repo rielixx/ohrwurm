@@ -89,7 +89,7 @@ p,h1,h2{margin:0}
 .blase{fill:none;stroke:#cfe9ee;stroke-width:1.6;animation:bl 3.4s linear forwards}@keyframes bl{from{opacity:.9}to{transform:translateY(-190px);opacity:0}}
 #stern{transition:opacity 1.6s}.bereit #stern{opacity:calc(1 - var(--d)*.8)}
 #mond,#stern{opacity:calc(1 - var(--d)*.8)}#stern{opacity:0}
-#mond{cursor:default;touch-action:none;-webkit-touch-callout:none}
+#mond{cursor:default;touch-action:none;-webkit-touch-callout:none}#mond{transition:opacity .25s}.fest #mond{opacity:.55}
 #gast{opacity:0;transition:opacity 1.2s}.besuch #gast{opacity:calc(1 - var(--d)*.8)}
 #wnetz{margin-top:8px;font-size:15px}#wnetz u{color:#c62a08;text-decoration:none}
 #wname{position:absolute;left:22px;right:22px;top:28%;text-align:center;opacity:0;transition:opacity 1.8s;pointer-events:none;text-shadow:0 2px 12px #04304a}
@@ -242,12 +242,23 @@ const karten=()=>{blick=[];jetzt=-1;gewaehlt=0;nr=0;
  feed.innerHTML=`<section class="s m0" style="--a:#111;--b:#fff;--c:#ff4b2b;--l:7.9"><h2>Ohrwurm-Charts</h2><small>Eure meistgelikten Ohrwürmer, jeden Tag neu. Welcher geht dir nicht mehr aus dem Kopf?</small></section>`;mehr();
  feed.scrollTop=0;schau()};
 const schau=()=>{const i=Math.round(feed.scrollTop/feed.clientHeight);if(i==jetzt)return;const t=performance.now(),alt=feed.children[jetzt];
- if(alt?.dataset.n)blick.push([+alt.dataset.n,Math.min(t-seit,6500),t]);jetzt=i;seit=t;if(i>feed.children.length-12)mehr();pruef();melde()};
-// der letzte Song, bei dem jemand lange geblieben ist (lange = im Vergleich zu den letzten anderthalb Minuten)
-let zuletztBlick;const pruef=()=>{const t=performance.now(),m=Math.max(0,...blick.filter(x=>t-x[2]<90000).map(x=>x[1]));if(m<2500)return;
- let k=blick.length-1;while(blick[k][1]<Math.max(2500,m*.7))k--;if(blick[k]===zuletztBlick)return;
- zuletztBlick=blick[k];gewaehlt=blick[k][0];sende(gewaehlt)};
-const neueRunde=()=>{blick=[];gewaehlt=0;zuletztBlick=null;wahlNr++;seit=performance.now()};
+ if(alt?.dataset.n)blick.push({i:jetzt,n:+alt.dataset.n,d:t-seit,t,s:Math.abs(i-jetzt)});jetzt=i;seit=t;if(i>feed.children.length-12)mehr();pruef();melde()};
+// Welcher Song ist gemeint? S = verlassene Karten [{i,n,d,t,s}], L = Karte, die gerade zu sehen ist, z = Uhrzeit (ms).
+// Es zählt nicht der erste lange Halt, sondern der letzte. Fertig ist jemand, wenn er danach flott weiterwischt.
+const deute=(S,L,z)=>{const ges={},tempo=[];let c=null,p=0,lahm=0;
+ const wert=t=>c.w*.5**((t-c.t)/25000),mitte=()=>{const a=tempo.slice(-9).sort((x,y)=>x-y);return a.length>2?a[a.length>>1]:2200};
+ const grenze=()=>Math.max(1300,Math.min(3000,.6*mitte()),.3*Math.min(c.d,11000));
+ S.forEach((v,k)=>{if(!v.n||v.d<120&&v.s<2)return;ges[v.i]=(ges[v.i]||0)+v.d;const w=ges[v.i]>25000?6000:Math.min(ges[v.i],8000);
+  if(v.d>=2300&&(!c||v.i==c.i||w>=wert(v.t)*(p<2?.65:.7))){if(c&&v.i!=c.i)tempo.push(Math.min(c.d,8000));c={i:v.i,n:v.n,w,d:v.d,t:v.t,k};p=0;lahm=0;return}
+  tempo.push(v.d);if(!c)return;if(v.d<grenze())p=Math.min(4,p+(!lahm&&(v.d<1000||v.s>1)?2:1));else{p=Math.max(0,p-2);lahm++}});
+ if(p<2&&L.n&&(c?L.i!=c.i&&L.d>=(lahm||c.d<1.7*mitte()?Math.max(8000,wert(z)):Math.max(12000,Math.min(25000,1.3*c.d))):L.d>=9000))return {n:L.n,k:S.length,ja:1};
+ if(!c)return null;
+ if(L.i==c.i&&L.d>2300)return {n:c.n,k:c.k,ja:p>1||L.d>8000,nein:0};
+ return {n:c.n,k:c.k,ja:p>1,nein:p<2&&(lahm>0||L.d>4000)}};
+let zuletztWahl='';const pruef=()=>{const z=performance.now(),e=feed.children[jetzt],w=deute(blick,{i:jetzt,n:+e?.dataset.n||0,d:z-seit},z);if(!w)return;const k=w.k+'.'+w.n;
+ if(w.ja){if(k!=zuletztWahl){zuletztWahl=k;gewaehlt=w.n;sende(w.n)}}
+ else if(gewaehlt&&(w.nein||k!=zuletztWahl)){gewaehlt=0;zuletztWahl='';zurueck()}};
+const neueRunde=()=>{blick=[];gewaehlt=0;zuletztWahl='';wahlNr++;seit=performance.now()};
 // kleiner MQTT-Klient (3.1.1, QoS 0) für zwei öffentliche Vermittler gleichzeitig
 const KANAL='ohrwurm/q7v2kd9m/lied',VERMITTLER=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
 const leitung=(hoer,bereit)=>{const T=new TextEncoder(),K=[],zuletzt=[];let aus=false;
@@ -262,8 +273,8 @@ const leitung=(hoer,bereit)=>{const T=new TextEncoder(),K=[],zuletzt=[];let aus=
   const frist=setTimeout(()=>{if(!K[i])w.close()},9000);w.onclose=()=>{clearTimeout(frist);clearInterval(ping);K[i]=null;if(!aus)setTimeout(auf,wieder=Math.min(15000,wieder*1.7))};w.onerror=()=>{}};auf()});
  return {sende:m=>{const b=paket(0x30,[...text(KANAL),...T.encode(m)]);let n=0;for(const w of K)if(w?.readyState==1){w.send(b);n++}return n},offen:()=>K.filter(w=>w?.readyState==1).length,zu:()=>{aus=true;K.forEach(w=>w?.close())}}};
 const ICH=Math.random().toString(36).slice(2,6);
-const melde=()=>{const e=feed.children[jetzt];if(feed.classList.contains('an')&&!document.hidden)draht?.sende('da.'+ICH+'.'+(e?.dataset.n||0)+'.'+Math.round(performance.now()-seit))};setInterval(melde,2500);setInterval(()=>{if(feed.classList.contains('an')&&feed.children.length&&feed.clientHeight){schau();const n=+feed.children[jetzt]?.dataset.n;if(!gewaehlt&&n&&!document.hidden&&performance.now()-seit>8000){gewaehlt=n;sende(n)}}},150);
-let draht,wahlNr=0;const sende=n=>{const t0=Date.now(),nr=++wahlNr;let oft=0;const los=()=>{if(nr!=wahlNr||oft>50||Date.now()-t0>240000)return;if(draht?.sende(n+'.'+t0))oft++;setTimeout(los,!oft?600:oft<6?1500:4500)};los()};
+const melde=()=>{const e=feed.children[jetzt];if(feed.classList.contains('an')&&!document.hidden)draht?.sende('da.'+ICH+'.'+(e?.dataset.n||0)+'.'+Math.round(performance.now()-seit))};setInterval(melde,2500);setInterval(()=>{if(feed.classList.contains('an')&&feed.children.length&&feed.clientHeight){schau();if(!document.hidden)pruef()}},150);
+let draht,wahlNr=0;const zurueck=()=>{const nr=++wahlNr,t0=Date.now();let k=0;const los=()=>{if(nr!=wahlNr||k>4)return;if(draht?.sende('weg.'+t0))k++;setTimeout(los,900)};los()};const sende=n=>{const t0=Date.now(),nr=++wahlNr;let oft=0;const los=()=>{if(nr!=wahlNr||oft>50||Date.now()-t0>240000)return;if(draht?.sende(n+'.'+t0))oft++;setTimeout(los,!oft?600:oft<6?1500:4500)};los()};
 feed.addEventListener('scroll',schau,{passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)seit=performance.now()});
 addEventListener('resize',()=>{const e=feed.children[jetzt];if(e&&feed.classList.contains('an'))feed.scrollTop=e.offsetTop});
@@ -369,16 +380,16 @@ for(const w of['grob','fein']){const k=$(w),grad=w=='grob'?14:26;let id=null,a,r
  k.addEventListener('keydown',e=>{const s={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(s){e.preventDefault();schritt(s)}})}
 
 /* ---------- Wal ---------- */
-const see=$('see'),W0=.25;let wc,wg,wnass,wmeer,wruf,lagen=[],wv=W0,wseit=0,wstand='',wneu=0,wsong,wid=0,es,letzte=new Set(),wuhr,bandZeit=0,amEnde=true,wtick=0,klarZeit,gespult,wgrund='',wband=false;
+const see=$('see'),W0=.25;let wc,wg,wnass,wmeer,wruf,lagen=[],wv=W0,wseit=0,wstand='',wneu=0,wsong,wid=0,es,letzte=new Set(),wuhr,bandZeit=0,amEnde=true,wtick=0,klarZeit,gespult,wgrund='',wband=false,fest_=false,gesehen=[];
 $('sterne').innerHTML=Array.from({length:46},(_,i)=>`<circle cx="${(i*83.7+17)%390}" cy="${(i*i*7.3+11*i)%172+6}" r="${.6+i%4*.32}" opacity="${.35+i%5*.13}"/>`).join('');
 const zeit=s=>(s/60|0)+':'+String(s%60|0).padStart(2,'0'),uhrzeit=ms=>new Date(ms).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'})+' Uhr';
 const wdauer=()=>(Date.now()-wseit)/1000,wreihe=v=>1100*(19000/1100)**((v-W0)/(1-W0));
 const wmale=()=>{see.classList.toggle('an2',!!wc);see.classList.toggle('bereit',wstand=='bereit'||wstand=='offen');see.classList.toggle('offen',wstand=='offen');
  const t=$('wtipp');if(t.hidden)return;const test='<br><button id="wtest">Nur ein Handy? Testsong nehmen</button>';
  const h=!wc?'<b>1. Tippe auf Abspielen</b>Danach liegt das Handy einfach offen am Tisch.'
- :!wstand?'<b>2. Songs am anderen Handy</b>rielixx.github.io/ohrwurm öffnen, bei einem Song 5 Sekunden bleiben, dann weiterwischen. Kurz darauf leuchtet links neben dem Mond der große Stern.<div id="wnetz"></div>'+test
+ :!wstand?'<b>2. Songs am anderen Handy</b>rielixx.github.io/ohrwurm öffnen, Song aussuchen, 5 Sekunden dort bleiben, dann flott mindestens vier Songs weiterwischen. Danach leuchtet links neben dem Mond der große Stern. Oder: Tippe kurz auf den Mond, solange der Song am anderen Handy zu sehen ist.<div id="wnetz"></div>'+test
  :wstand=='laedt'?(wgrund?`<b>${wsong[1]} ist angekommen</b>Aber der Song lädt hier nicht (${wgrund}). Ich versuche es weiter.`:`<b>${wsong[1]} ist da</b>Er mischt sich gerade leise unter den Wal. Gleich geht der Stern auf.`)
- :wstand=='bereit'?'<b>3. Der Stern leuchtet</b>Links neben dem Mond. Jetzt beide Handys in den Flugmodus, dann auf den Wal tippen.'
+ :wstand=='bereit'?'<b>3. '+(fest_?'Festgehalten: '+wsong[1]:'Der Stern leuchtet')+'</b>'+(fest_?'Ab jetzt ändert Wischen nichts mehr.':'Sucht dein Gegenüber doch weiter, geht er wieder aus.')+' Jetzt beide Handys in den Flugmodus, dann auf den Wal tippen.'
  :wv<1?'<b>4. Tempo auf 1 ziehen</b>Der orange Regler, ganz nach rechts.'
  :!gespult?'<b>5. Zurückspulen</b>Zieh den weißen Punkt auf der Zeitleiste ganz nach links.'
  :'<b>Fertig</b>Neue Runde: 1 Sekunde auf den Mond drücken.';if(t.dataset.h!=h){t.dataset.h=h;t.innerHTML=h;const b=$('wtest');if(b)b.onclick=()=>empfange(zufall(L)[0][0])}};
@@ -414,8 +425,15 @@ const empfange=async n=>{const x=nach(n);if(!wc||!x||wstand=='offen'||wsong==x)r
  for(let v=1;;v++){try{const p=await hol(x);if(alt())return;wband=false;el.pause();lage(p,3);return fertig(3100)}catch(e){if(alt())return;wgrund=e.message;wmale();
    if(v>1){const g=await alsBand(x);if(alt())return;if(g){wband=true;leise(2);return fertig(300)}}}
   await new Promise(r=>setTimeout(r,Math.min(6000,v*1200)));if(alt())return}};
-let andere=null;const nachricht=t=>{const g=/^da\.(\w+)\.(\d+)\.(\d+)$/.exec(t||'');if(g){andere={n:+g[2],seit:Date.now()-g[3],da:Date.now()};see.classList.add('besuch');if(wc&&wstand!='offen'&&+g[3]>1800&&nach(+g[2]))hol(nach(+g[2])).catch(()=>{});return}
- const m=/^(\d\d)\.(\d+)$/.exec(t||'');if(!m||letzte.has(t))return;letzte.add(t);empfange(+m[1])};
+let andere=null;const nachricht=t=>{const g=/^da\.(\w+)\.(\d+)\.(\d+)$/.exec(t||'');if(g){andere={n:+g[2],seit:Date.now()-g[3],da:Date.now()};const l=gesehen.at(-1);if(l?.n!=andere.n||l.w!=g[1])gesehen.push({n:andere.n,w:g[1],von:andere.seit});if(gesehen.length>40)gesehen.shift();see.classList.add('besuch');if(wc&&wstand!='offen'&&+g[3]>1800&&nach(+g[2]))hol(nach(+g[2])).catch(()=>{});return}
+ if(letzte.has(t))return;letzte.add(t);if(fest_)return;
+ if(t.startsWith('weg.')){if(wstand=='laedt'||wstand=='bereit'){wneu++;wstand='';wsong=null;wgrund='';wmale()}return}
+ const m=/^(\d\d)\.(\d+)$/.exec(t);if(m)empfange(+m[1])};
+// kurzer Tipp auf den Mond: den Song nehmen, der am anderen Handy gerade zu sehen ist (oder eben noch war)
+const festhalten=()=>{if(!wc||wstand=='offen'||!gesehen.length)return;const j=Date.now();let k=gesehen.length-1,dauer=i=>(gesehen[i+1]?.von??j)-gesehen[i].von;
+ if(!gesehen[k].n||dauer(k)<1500)for(let i=k-1;i>=0&&j-gesehen[i+1].von<4000;i--)if(gesehen[i].n&&dauer(i)>=1500){k=i;break}
+ if(!gesehen[k].n)return;fest_=true;see.classList.add('fest');setTimeout(()=>see.classList.remove('fest'),700);try{navigator.vibrate?.(20)}catch{}empfange(gesehen[k].n);wmale()};
+{let z=0;$('mond').addEventListener('pointerdown',()=>z=performance.now());$('mond').addEventListener('pointerup',()=>{if(z&&performance.now()-z<600)festhalten();z=0})}
 const hoere=id=>{es?.zu();es=leitung(t=>{if(id==wid)nachricht(t)})};
 const verbindung=()=>{const o=es?.offen()||0,b=andere&&Date.now()-andere.da<13000;see.classList.toggle('besuch',!!b);const v=$('wnetz');if(!v)return;const x=b&&nach(andere.n);v.innerHTML=(o?'Dieses Handy: verbunden':'Dieses Handy: <u>keine Verbindung</u>')+'<br>'+(!b?'Anderes Handy: <u>nicht zu sehen</u>':'Anderes Handy: verbunden, '+(x?'bei „'+x[1]+'“ seit '+Math.round((Date.now()-andere.seit)/1000)+' s':'noch auf der Startseite'))};
 const wticke=()=>{verbindung();const t=performance.now(),d=(t-wtick)/1000,D=wdauer();wtick=t;if(!amEnde){bandZeit+=d*wv/W0;if(bandZeit>=D)amEnde=true}if(amEnde)bandZeit=D;
@@ -430,7 +448,7 @@ const bandHin=()=>{try{el.currentTime=bandZeit*W0%(el.duration||30)}catch{}};
 $('spule').addEventListener('change',()=>{if(lagen[0])quelle(lagen[0],bandZeit*W0,.05);else if(wband)bandHin();if(bandZeit<1){gespult=true;wmale()}});
 $('wplay').onclick=wstarte;
 $('tier').addEventListener('click',()=>{if(!wc)return;$('blasen').innerHTML=[0,1,2,3,4].map(i=>`<circle class="blase" cx="${52+i*9}" cy="${392-i*7}" r="${3+i%3*2}" style="animation-delay:${i*.18}s"/>`).join('');if(wstand=='bereit'){wstand='offen';$('wname').children[0].textContent=wsong[1];$('wname').children[1].textContent=wsong[2];wmale()}});
-halten($('mond'),()=>{if(!wc)return;wid++;wneu++;clearInterval(wuhr);clearTimeout(klarZeit);es?.sende('neu.'+Date.now());{const l=es;setTimeout(()=>l?.zu(),900)}es=null;wband=false;wgrund='';el.muted=true;el.pause();const a=wc;wzu(wg.gain,0,.4);setTimeout(()=>a.close(),700);wc=null;lagen=[];wstand='';wsong=null;andere=null;see.classList.remove('besuch');gespult=false;wv=W0;amEnde=true;$('tempo').value=W0;$('tempo').style.setProperty('--p','0%');$('tz').textContent='0,25';$('tx').textContent='Tempo 0,25';$('wt').textContent='Buckelwal vor Island';$('spule').disabled=true;$('wal').style.setProperty('--d',0);see.classList.remove('klar');wmale()});
+halten($('mond'),()=>{if(!wc)return;wid++;wneu++;clearInterval(wuhr);clearTimeout(klarZeit);es?.sende('neu.'+Date.now());{const l=es;setTimeout(()=>l?.zu(),900)}es=null;wband=false;fest_=false;gesehen=[];wgrund='';el.muted=true;el.pause();const a=wc;wzu(wg.gain,0,.4);setTimeout(()=>a.close(),700);wc=null;lagen=[];wstand='';wsong=null;andere=null;see.classList.remove('besuch');gespult=false;wv=W0;amEnde=true;$('tempo').value=W0;$('tempo').style.setProperty('--p','0%');$('tz').textContent='0,25';$('tx').textContent='Tempo 0,25';$('wt').textContent='Buckelwal vor Island';$('spule').disabled=true;$('wal').style.setProperty('--d',0);see.classList.remove('klar');wmale()});
 
 /* ---------- Soundcheck ---------- */
 const sortiert=[...L].sort((a,b)=>a[0]-b[0]),spieler=new Audio();
@@ -442,6 +460,6 @@ $('alle').onclick=async()=>{$('alle').disabled=true;const K=new OfflineAudioCont
 /* ---------- Ansicht ---------- */
 const ansicht=()=>{const h=location.hash.slice(1)||document.documentElement.dataset.v,z=h=='ueben'?'radio':h=='wal'||h=='wal-ueben'?'wal':['radio','probe'].includes(h)?h:'feed';document.querySelectorAll('main').forEach(m=>m.classList.toggle('an',m.id==z));if(z=='feed'){if(!feed.children.length)karten();draht??=leitung(t=>{if(t.startsWith('neu.'))neueRunde()},melde)}else if(z=='radio'){$('tipp').hidden=h!='ueben';male();document.title='Kurzwelle';try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}}else if(z=='wal'){$('wtipp').hidden=h!='wal-ueben';document.title='Buckelwal';wmale()}};
 addEventListener('hashchange',ansicht);ansicht();
-const FASSUNG='31203716';fetch(document.documentElement.dataset.v?'../fassung.txt?'+Date.now():'fassung.txt?'+Date.now(),{cache:'no-store'}).then(a=>a.ok?a.text():'').then(t=>{t=t.trim();if(t&&t!=FASSUNG&&!location.search.includes('f='+t))location.replace(location.pathname+'?f='+t+location.hash)}).catch(()=>{});
+const FASSUNG='31211144';fetch(document.documentElement.dataset.v?'../fassung.txt?'+Date.now():'fassung.txt?'+Date.now(),{cache:'no-store'}).then(a=>a.ok?a.text():'').then(t=>{t=t.trim();if(t&&t!=FASSUNG&&!location.search.includes('f='+t))location.replace(location.pathname+'?f='+t+location.hash)}).catch(()=>{});
 }
 </script></body></html>
