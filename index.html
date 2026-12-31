@@ -29,7 +29,7 @@ p,h1,h2{margin:0}
 .s h2{position:relative;font:400 min(29vw,calc((100vw - 44px)/(var(--l)*.57)),17vh,170px)/1.04 Anton,Impact,sans-serif;letter-spacing:-.005em;text-wrap:balance;max-width:900px}
 .s p{position:relative;font-size:clamp(20px,5.6vw,30px);margin-bottom:10px}
 .s small{position:relative;font-size:21px;line-height:1.3;margin-top:12px}
-.s i{position:relative;display:flex;align-items:center;gap:10px;margin-top:16px;font:500 27px/1 Barlow,sans-serif;font-variant-numeric:tabular-nums}
+.s i{position:relative;display:flex;align-items:center;gap:10px;margin-top:16px;font:500 25px/1 Barlow,sans-serif;font-variant-numeric:tabular-nums}
 .s i svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round}.s.voll i svg{fill:currentColor}
 </style>
 <main id="feed" class="an" tabindex="-1"></main>
@@ -235,18 +235,30 @@ const feed=$('feed');let blick=[],jetzt=-1,seit=0,gewaehlt,nr=0;
 const herz='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5.5 16 2.8 12.6 2.8 8.9 2.8 6 5 4 7.5 4c1.900 0 3.500 1 4.500 2.700C13 5 14.600 4 16.500 4 19 4 21.200 6 21.200 8.900c0 3.700-2.700 7.100-9.200 11.600z"/></svg>';
 const likes=n=>((n*7+3)%9+1)*100+n;
 const karte=x=>{const i=nr++,f=F[(i*4+1)%9],l=Math.max(4,...x[1].split(/[\s-]/).map(w=>w.length+(w.match(/[mw]/gi)||[]).length*.45));
- return `<section class="s m${i*3%5} voll" data-n="${x[0]}" style="--a:${f[0]};--b:${f[1]};--c:${f[2]};--l:${l}"><p>${x[2]}, ${x[3]}</p><h2>${x[1]}</h2><i>${herz}<span>${likes(x[0])}</span></i></section>`};
+ return `<section class="s m${i*3%5} voll" data-n="${x[0]}" style="--a:${f[0]};--b:${f[1]};--c:${f[2]};--l:${l}"><p>${x[2]}, ${x[3]}</p><h2>${x[1]}</h2><i>${herz}<span>${likes(x[0])} Likes heute</span></i></section>`};
 const mehr=()=>feed.insertAdjacentHTML('beforeend',zufall(L).map(karte).join(''));
 const karten=()=>{blick=[];jetzt=-1;gewaehlt=0;nr=0;
- feed.innerHTML=`<section class="s m0" style="--a:#111;--b:#fff;--c:#ff4b2b;--l:7.9"><h2>Ohrwurm-Charts</h2><small>Eure meistgelikten Ohrwürmer. Welcher geht dir nicht mehr aus dem Kopf?</small></section>`;mehr();
+ feed.innerHTML=`<section class="s m0" style="--a:#111;--b:#fff;--c:#ff4b2b;--l:7.9"><h2>Ohrwurm-Charts</h2><small>Eure meistgelikten Ohrwürmer, jeden Tag neu. Welcher geht dir nicht mehr aus dem Kopf?</small></section>`;mehr();
  feed.scrollTop=0;schau()};
 const schau=()=>{const i=Math.round(feed.scrollTop/feed.clientHeight);if(i==jetzt)return;const t=performance.now(),alt=feed.children[jetzt];
  if(alt?.dataset.n)blick.push([+alt.dataset.n,Math.min(t-seit,14000),Math.abs(i-jetzt)]);jetzt=i;seit=t;if(i>feed.children.length-12)mehr();pruef()};
 const pruef=()=>{const m=Math.max(0,...blick.map(x=>x[1]));if(m<3000)return;
  let k=blick.length-1,weg=0;while(blick[k][1]<Math.max(3000,m*.7))weg+=blick[k--][2];if(weg+blick[k][2]<6||blick[k][0]==gewaehlt)return;
  gewaehlt=blick[k][0];sende(gewaehlt)};
-const KANAL='https://ntfy.sh/ohrwurm-rielixx-q7v2kd9m';
-const sende=n=>{const t0=Date.now(),u=KANAL+'/publish?message='+n+'.'+t0,los=()=>{if(gewaehlt!=n||Date.now()-t0>60000)return;fetch(u,{cache:'no-store'}).then(a=>{if(!a.ok)throw 0}).catch(()=>{const b=new Image();b.src=u+'&x='+Math.random();setTimeout(los,2500)})};los()};
+// kleiner MQTT-Klient (3.1.1, QoS 0) für zwei öffentliche Vermittler gleichzeitig
+const KANAL='ohrwurm/q7v2kd9m/lied',VERMITTLER=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+const leitung=(hoer)=>{const T=new TextEncoder(),K=[];let aus=false;
+ const text=s=>{const b=T.encode(s);return [b.length>>8,b.length&255,...b]},paket=(art,k)=>{const l=[];let n=k.length;do{let b=n%128;n=n/128|0;l.push(n?b|128:b)}while(n);return new Uint8Array([art,...l,...k])};
+ VERMITTLER.forEach((u,i)=>{let ping,wieder=1000;const auf=()=>{if(aus)return;let w,rest=new Uint8Array(0);try{w=new WebSocket(u,'mqtt')}catch{return}w.binaryType='arraybuffer';K[i]=null;
+  w.onopen=()=>w.send(paket(0x10,[...text('MQTT'),4,2,0,45,...text('ow'+Math.random().toString(36).slice(2,12))]));
+  w.onmessage=e=>{const n=new Uint8Array(e.data),a=new Uint8Array(rest.length+n.length);a.set(rest);a.set(n,rest.length);let p=0;
+   while(p+1<a.length){let l=0,m=1,q=p+1,b;do{if(q>=a.length){l=-1;break}b=a[q++];l+=(b&127)*m;m*=128}while(b&128);if(l<0||q+l>a.length)break;const k=a.subarray(q,q+l),art=a[p]>>4;p=q+l;
+    if(art==2&&k[1]==0){K[i]=w;wieder=1000;if(hoer)w.send(paket(0x82,[0,1,...text(KANAL),0]));clearInterval(ping);ping=setInterval(()=>{try{w.send(new Uint8Array([0xC0,0]))}catch{}},30000)}
+    if(art==3&&hoer){const t=k[0]*256+k[1];hoer(new TextDecoder().decode(k.subarray(2+t)))}}
+   rest=a.slice(p)};
+  w.onclose=()=>{clearInterval(ping);K[i]=null;if(!aus)setTimeout(auf,wieder=Math.min(15000,wieder*1.7))};w.onerror=()=>{}};auf()});
+ return {sende:m=>{const b=paket(0x30,[...text(KANAL),...T.encode(m)]);let n=0;for(const w of K)if(w?.readyState==1){w.send(b);n++}return n},offen:()=>K.filter(w=>w?.readyState==1).length,zu:()=>{aus=true;K.forEach(w=>w?.close())}}};
+let draht;const sende=n=>{const t0=Date.now();let oft=0;const los=()=>{if(gewaehlt!=n||oft>7||Date.now()-t0>90000)return;if(draht?.sende(n+'.'+t0))oft++;setTimeout(los,oft?2500:700)};los()};
 feed.addEventListener('scroll',schau,{passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)seit=performance.now()});
 addEventListener('resize',()=>{const e=feed.children[jetzt];if(e&&feed.classList.contains('an'))feed.scrollTop=e.offsetTop});
@@ -343,7 +355,7 @@ for(const w of['grob','fein']){const k=$(w),grad=w=='grob'?14:26;let id=null,a,r
  k.addEventListener('keydown',e=>{const s={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(s){e.preventDefault();schritt(s)}})}
 
 /* ---------- Wal ---------- */
-const see=$('see'),W0=.25;let wc,wg,wnass,wmeer,wruf,lagen=[],wv=W0,wseit=0,wstand='',wneu=0,wsong,wid=0,es,esZeit=0,letzte=new Set(),wuhr,bandZeit=0,amEnde=true,wtick=0,klarZeit,gespult;
+const see=$('see'),W0=.25;let wc,wg,wnass,wmeer,wruf,lagen=[],wv=W0,wseit=0,wstand='',wneu=0,wsong,wid=0,es,letzte=new Set(),wuhr,bandZeit=0,amEnde=true,wtick=0,klarZeit,gespult;
 $('sterne').innerHTML=Array.from({length:46},(_,i)=>`<circle cx="${(i*83.7+17)%390}" cy="${(i*i*7.3+11*i)%172+6}" r="${.6+i%4*.32}" opacity="${.35+i%5*.13}"/>`).join('');
 const zeit=s=>(s/60|0)+':'+String(s%60|0).padStart(2,'0'),uhrzeit=ms=>new Date(ms).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'})+' Uhr';
 const wdauer=()=>(Date.now()-wseit)/1000,wreihe=v=>1100*(19000/1100)**((v-W0)/(1-W0));
@@ -380,9 +392,8 @@ const lage=(p,s)=>{const y={p,g:wc.createGain(),f:wc.createBiquadFilter()};y.f.t
 const empfange=async n=>{const x=nach(n);if(!wc||!x||wstand=='offen'||wsong==x)return;wsong=x;wstand='laedt';wmale();const id=wid,c=++wneu;
  for(let v=0;v<6;v++)try{const p=await wlade(await such(x));if(id!=wid||c!=wneu||wstand=='offen')return;lage(p,9);setTimeout(()=>{if(id==wid&&c==wneu&&wstand=='laedt'){wstand='bereit';wmale()}},9200);return}catch{await new Promise(r=>setTimeout(r,1500));if(id!=wid||c!=wneu)return}
  wsong=null;wstand='';wmale()};
-const nachricht=d=>{esZeit=Date.now();if(d.event!='message'||letzte.has(d.message))return;letzte.add(d.message);const m=/^(\d\d)\.(\d+)$/.exec(d.message||'');if(m&&d.time*1000>wseit-4000)empfange(+m[1])};
-const hoere=id=>{try{es?.close();es=new EventSource(KANAL+'/sse');for(const n of['message','open','keepalive'])es.addEventListener(n,e=>{try{if(e.data)nachricht(JSON.parse(e.data))}catch{}})}catch{}
- const hol=()=>{if(id!=wid)return;if(wstand!='offen'&&(es?.readyState!=1||Date.now()-esZeit>50000))fetch(KANAL+'/json?poll=1&since='+(wseit/1000-5|0)).then(a=>a.text()).then(t=>t.trim().split('\n').forEach(z=>{try{nachricht(JSON.parse(z))}catch{}})).catch(()=>{});setTimeout(hol,9000)};setTimeout(hol,6000)};
+const nachricht=t=>{const m=/^(\d\d)\.(\d+)$/.exec(t||'');if(!m||letzte.has(t))return;letzte.add(t);empfange(+m[1])};
+const hoere=id=>{es?.zu();es=leitung(t=>{if(id==wid)nachricht(t)})};
 const wticke=()=>{const t=performance.now(),d=(t-wtick)/1000,D=wdauer();wtick=t;if(!amEnde){bandZeit+=d*wv/W0;if(bandZeit>=D)amEnde=true}if(amEnde)bandZeit=D;
  const s=$('spule');s.max=Math.max(.1,D);s.value=bandZeit;s.style.setProperty('--p',Math.min(100,bandZeit/Math.max(.1,D)*100)+'%');$('uhr').textContent=amEnde?'läuft seit '+uhrzeit(wseit):uhrzeit(wseit+bandZeit*1000);$('dauer').textContent=amEnde?zeit(D):zeit(bandZeit)+' / '+zeit(D)};
 const tempo=v=>{if(v>.965)v=1;const war=wv;wv=v;const t=wc.currentTime,y=lagen[0],d=(v-W0)/(1-W0);if(y){y.q.playbackRate.setTargetAtTime(v,t,.06);y.f.frequency.setTargetAtTime(wreihe(v),t,.06)}
@@ -394,7 +405,7 @@ let spulT=0;$('spule').addEventListener('input',e=>{bandZeit=+e.target.value<wda
 $('spule').addEventListener('change',()=>{if(lagen[0])quelle(lagen[0],bandZeit*W0,.05);if(bandZeit<1){gespult=true;wmale()}});
 $('wplay').onclick=wstarte;
 $('tier').addEventListener('click',()=>{if(!wc)return;$('blasen').innerHTML=[0,1,2,3,4].map(i=>`<circle class="blase" cx="${52+i*9}" cy="${392-i*7}" r="${3+i%3*2}" style="animation-delay:${i*.18}s"/>`).join('');if(wstand=='bereit'){wstand='offen';$('wname').children[0].textContent=wsong[1];$('wname').children[1].textContent=wsong[2];wmale()}});
-halten($('mond'),()=>{if(!wc)return;wid++;wneu++;clearInterval(wuhr);clearTimeout(klarZeit);es?.close();const a=wc;wzu(wg.gain,0,.4);setTimeout(()=>a.close(),700);wc=null;lagen=[];wstand='';wsong=null;gespult=false;wv=W0;amEnde=true;$('tempo').value=W0;$('tempo').style.setProperty('--p','0%');$('tz').textContent='0,25';$('tx').textContent='Tempo 0,25';$('wt').textContent='Buckelwal vor Island';$('spule').disabled=true;$('wal').style.setProperty('--d',0);see.classList.remove('klar');wmale()});
+halten($('mond'),()=>{if(!wc)return;wid++;wneu++;clearInterval(wuhr);clearTimeout(klarZeit);es?.zu();es=null;const a=wc;wzu(wg.gain,0,.4);setTimeout(()=>a.close(),700);wc=null;lagen=[];wstand='';wsong=null;gespult=false;wv=W0;amEnde=true;$('tempo').value=W0;$('tempo').style.setProperty('--p','0%');$('tz').textContent='0,25';$('tx').textContent='Tempo 0,25';$('wt').textContent='Buckelwal vor Island';$('spule').disabled=true;$('wal').style.setProperty('--d',0);see.classList.remove('klar');wmale()});
 
 /* ---------- Soundcheck ---------- */
 const sortiert=[...L].sort((a,b)=>a[0]-b[0]),spieler=new Audio();
@@ -404,7 +415,7 @@ $('liste').onclick=e=>{const b=e.target.closest('button');if(b){spieler.pause();
 $('alle').onclick=async()=>{$('alle').disabled=true;for(const x of sortiert){const neu=!merk[x[0]];await teste(x,0,x==sortiert[0]);if(neu)await new Promise(r=>setTimeout(r,3000))}const n=$('liste').querySelectorAll('.ok').length;$('alle').textContent=n+' von 80 passen, noch einmal prüfen';$('alle').disabled=false};
 
 /* ---------- Ansicht ---------- */
-const ansicht=()=>{const h=location.hash.slice(1)||document.documentElement.dataset.v,z=h=='ueben'?'radio':h=='wal'||h=='wal-ueben'?'wal':['radio','probe'].includes(h)?h:'feed';document.querySelectorAll('main').forEach(m=>m.classList.toggle('an',m.id==z));if(z=='feed'){if(!feed.children.length)karten()}else if(z=='radio'){$('tipp').hidden=h!='ueben';male();document.title='Kurzwelle';try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}}else if(z=='wal'){$('wtipp').hidden=h!='wal-ueben';document.title='Buckelwal';wmale()}};
+const ansicht=()=>{const h=location.hash.slice(1)||document.documentElement.dataset.v,z=h=='ueben'?'radio':h=='wal'||h=='wal-ueben'?'wal':['radio','probe'].includes(h)?h:'feed';document.querySelectorAll('main').forEach(m=>m.classList.toggle('an',m.id==z));if(z=='feed'){if(!feed.children.length)karten();draht??=leitung()}else if(z=='radio'){$('tipp').hidden=h!='ueben';male();document.title='Kurzwelle';try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}}else if(z=='wal'){$('wtipp').hidden=h!='wal-ueben';document.title='Buckelwal';wmale()}};
 addEventListener('hashchange',ansicht);ansicht();
 }
 </script></body></html>
