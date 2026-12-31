@@ -3,7 +3,7 @@
 <title>Buckelwal</title>
 <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Buckelwal"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="claude:search" content="Ein Song pro Bildschirm: Man wischt durch 80 große, knallbunte Songkarten mit Herzen und Likes, wie in einer Hitliste. Dazu gehören ein gezeichnetes Kurzwellenradio mit zwei Drehknöpfen und eine nächtliche Unterwasserszene mit singendem Buckelwal. Läuft auf dem Handy, die Songkarten auch ohne Internet.">
+<meta name="claude:search" content="Ein Song pro Bildschirm: Man wischt durch viele große, knallbunte Songkarten mit Herzen und Likes, wie in einer Hitliste. Dazu gehören ein gezeichnetes Kurzwellenradio mit zwei Drehknöpfen und eine nächtliche Unterwasserszene mit singendem Buckelwal. Läuft auf dem Handy, die Songkarten auch ohne Internet.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#04121f">
 <style>
@@ -143,7 +143,7 @@ p,h1,h2{margin:0}
 #liste b{font:400 24px Anton,Impact,sans-serif}#liste small{display:block;font-size:14px;color:#555}#liste em{font-style:normal;font-size:15px}
 #liste .ok em{color:#0a7d3c}#liste .no em{color:#c62a08}
 </style>
-<main id="probe"><div><h1>Soundcheck</h1><p>Tippe auf einen Song, um seine Hörprobe zu hören. Die Zahl sind die letzten zwei Ziffern neben dem Herz am anderen Handy. Hörproben: Apple iTunes.</p><button id="alle">Alle 80 prüfen (dauert etwa vier Minuten)</button><div id="liste"></div><pre id="roh" style="font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere"></pre></div></main>
+<main id="probe"><div><h1>Soundcheck</h1><p>Tippe auf einen Song, um seine Hörprobe zu hören. Die Zahl sind die letzten zwei Ziffern neben dem Herz am anderen Handy. Hörproben: Apple iTunes.</p><button id="alle">Alle laden und prüfen</button><div id="liste"></div></div></main>
 
 <script>
 {
@@ -156,7 +156,6 @@ const L=[
 [73, "Africa", "Toto", 1982],
 [84, "Take On Me", "a-ha", 1985],
 [74, "Sweet Dreams", "Eurythmics", 1983],
-[79, "Eye of the Tiger", "Survivor", 1982],
 [26, "The Final Countdown", "Europe", 1986],
 [80, "Livin' on a Prayer", "Bon Jovi", 1986],
 [17, "Highway to Hell", "AC/DC", 1979],
@@ -192,7 +191,6 @@ const L=[
 [52, "Umbrella", "Rihanna", 2007],
 [71, "Crazy in Love", "Beyoncé", 2003],
 [54, "Poker Face", "Lady Gaga", 2008],
-[10, "Bad Romance", "Lady Gaga", 2009],
 [72, "I Gotta Feeling", "Black Eyed Peas", 2009],
 [60, "Viva la Vida", "Coldplay", 2008],
 [38, "Someone Like You", "Adele", 2011],
@@ -209,7 +207,6 @@ const L=[
 [21, "Despacito", "Luis Fonsi", 2017],
 [27, "Believer", "Imagine Dragons", 2017],
 [36, "Dance Monkey", "Tones and I", 2019],
-[75, "Blinding Lights", "The Weeknd", 2019],
 [56, "As It Was", "Harry Styles", 2022],
 [11, "Flowers", "Miley Cyrus", 2023],
 [86, "bad guy", "Billie Eilish", 2019],
@@ -245,10 +242,12 @@ const karten=()=>{blick=[];jetzt=-1;gewaehlt=0;nr=0;
  feed.innerHTML=`<section class="s m0" style="--a:#111;--b:#fff;--c:#ff4b2b;--l:7.9"><h2>Ohrwurm-Charts</h2><small>Eure meistgelikten Ohrwürmer, jeden Tag neu. Welcher geht dir nicht mehr aus dem Kopf?</small></section>`;mehr();
  feed.scrollTop=0;schau()};
 const schau=()=>{const i=Math.round(feed.scrollTop/feed.clientHeight);if(i==jetzt)return;const t=performance.now(),alt=feed.children[jetzt];
- if(alt?.dataset.n)blick.push([+alt.dataset.n,Math.min(t-seit,8000),Math.abs(i-jetzt)]);jetzt=i;seit=t;if(i>feed.children.length-12)mehr();pruef();melde()};
-const pruef=()=>{const m=Math.max(0,...blick.map(x=>x[1]));if(m<2500)return;
- let k=blick.length-1;while(blick[k][1]<Math.max(2500,m*.7))k--;if(blick[k][0]==gewaehlt)return;
- gewaehlt=blick[k][0];sende(gewaehlt)};
+ if(alt?.dataset.n)blick.push([+alt.dataset.n,Math.min(t-seit,6500),t]);jetzt=i;seit=t;if(i>feed.children.length-12)mehr();pruef();melde()};
+// der letzte Song, bei dem jemand lange geblieben ist (lange = im Vergleich zu den letzten anderthalb Minuten)
+let zuletztBlick;const pruef=()=>{const t=performance.now(),m=Math.max(0,...blick.filter(x=>t-x[2]<90000).map(x=>x[1]));if(m<2500)return;
+ let k=blick.length-1;while(blick[k][1]<Math.max(2500,m*.7))k--;if(blick[k]===zuletztBlick)return;
+ zuletztBlick=blick[k];gewaehlt=blick[k][0];sende(gewaehlt)};
+const neueRunde=()=>{blick=[];gewaehlt=0;zuletztBlick=null;wahlNr++;seit=performance.now()};
 // kleiner MQTT-Klient (3.1.1, QoS 0) für zwei öffentliche Vermittler gleichzeitig
 const KANAL='ohrwurm/q7v2kd9m/lied',VERMITTLER=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
 const leitung=(hoer,bereit)=>{const T=new TextEncoder(),K=[],zuletzt=[];let aus=false;
@@ -263,8 +262,8 @@ const leitung=(hoer,bereit)=>{const T=new TextEncoder(),K=[],zuletzt=[];let aus=
   const frist=setTimeout(()=>{if(!K[i])w.close()},9000);w.onclose=()=>{clearTimeout(frist);clearInterval(ping);K[i]=null;if(!aus)setTimeout(auf,wieder=Math.min(15000,wieder*1.7))};w.onerror=()=>{}};auf()});
  return {sende:m=>{const b=paket(0x30,[...text(KANAL),...T.encode(m)]);let n=0;for(const w of K)if(w?.readyState==1){w.send(b);n++}return n},offen:()=>K.filter(w=>w?.readyState==1).length,zu:()=>{aus=true;K.forEach(w=>w?.close())}}};
 const ICH=Math.random().toString(36).slice(2,6);
-const melde=()=>{const e=feed.children[jetzt];if(feed.classList.contains('an')&&!document.hidden)draht?.sende('da.'+ICH+'.'+(e?.dataset.n||0)+'.'+Math.round(performance.now()-seit))};setInterval(melde,4000);setInterval(()=>{if(feed.classList.contains('an')&&feed.children.length&&feed.clientHeight)schau()},150);
-let draht;const sende=n=>{const t0=Date.now();let oft=0;const los=()=>{if(gewaehlt!=n||oft>50||Date.now()-t0>240000)return;if(draht?.sende(n+'.'+t0))oft++;setTimeout(los,!oft?600:oft<6?1500:4500)};los()};
+const melde=()=>{const e=feed.children[jetzt];if(feed.classList.contains('an')&&!document.hidden)draht?.sende('da.'+ICH+'.'+(e?.dataset.n||0)+'.'+Math.round(performance.now()-seit))};setInterval(melde,2500);setInterval(()=>{if(feed.classList.contains('an')&&feed.children.length&&feed.clientHeight){schau();const n=+feed.children[jetzt]?.dataset.n;if(!gewaehlt&&n&&!document.hidden&&performance.now()-seit>8000){gewaehlt=n;sende(n)}}},150);
+let draht,wahlNr=0;const sende=n=>{const t0=Date.now(),nr=++wahlNr;let oft=0;const los=()=>{if(nr!=wahlNr||oft>50||Date.now()-t0>240000)return;if(draht?.sende(n+'.'+t0))oft++;setTimeout(los,!oft?600:oft<6?1500:4500)};los()};
 feed.addEventListener('scroll',schau,{passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)seit=performance.now()});
 addEventListener('resize',()=>{const e=feed.children[jetzt];if(e&&feed.classList.contains('an'))feed.scrollTop=e.offsetTop});
@@ -273,7 +272,16 @@ addEventListener('resize',()=>{const e=feed.children[jetzt];if(e&&feed.classList
 const glatt=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,''),schlecht=/karaoke|live|remix|cover|acoustic|akustik|instrumental|tribute|sped|slowed|demo|mix|symphon|orchest|unplugged|session|a cappella|medley|re-?record|cast/i;
 const merk={};try{Object.assign(merk,JSON.parse(localStorage.getItem('hoerproben2')||'{}'))}catch{}
 const frag=u=>new Promise((ja,nein)=>{const c='cb'+Math.random().toString(36).slice(2),s=document.createElement('script'),z=setTimeout(()=>nein(Error('Zeit')),8000);window[c]=d=>{clearTimeout(z);s.remove();ja(d)};s.onerror=()=>{clearTimeout(z);nein(Error('Netz'))};s.src=u+'&callback='+c;document.body.append(s)});
-const such=async x=>{if(merk[x[0]])return merk[x[0]];
+const HP={"85": "AudioPreview221/v4/44/10/de/4410de9b-4b10-c763-baf8-c4911c032248/mzaf_3700911105004619705.plus.aac.p.m4a", "82": "AudioPreview221/v4/09/8a/5a/098a5a86-64e8-c5dc-1361-69bb8bfae005/mzaf_16847470439783324197.plus.aac.p.m4a", "88": "AudioPreview221/v4/28/62/97/2862970f-14bb-0e63-64b4-bf6fe00cdc0e/mzaf_1237273429870231608.plus.aac.p.m4a", "25": "AudioPreview221/v4/67/ed/81/67ed8159-b907-58ca-5d12-cb9438763271/mzaf_429160696649267640.plus.aac.p.m4a", "47": "AudioPreview211/v4/0b/46/e6/0b46e6fd-44b5-b199-dc1d-da9ab5907c99/mzaf_9342497909255822984.plus.aac.p.m4a", "73": "AudioPreview211/v4/bb/3d/07/bb3d07a3-b3af-2c99-5c9f-eb72796268c2/mzaf_11871467005041854011.plus.aac.p.m4a", "84": "AudioPreview221/v4/f2/03/4f/f2034f41-707f-7111-bc63-e5d3cf7f2240/mzaf_17215043934336702540.plus.aac.p.m4a", "74": "AudioPreview221/v4/56/5f/f5/565ff568-bdcb-889e-c1fb-00cbe56c2b4d/mzaf_1111559942489309708.plus.aac.p.m4a", "26": "AudioPreview211/v4/d3/5b/d9/d35bd9a3-d105-95d8-ba29-0f5c6b8e764b/mzaf_7609183394807520180.plus.aac.p.m4a", "80": "AudioPreview211/v4/75/15/30/75153020-b7c4-7958-8907-4aa1b965dc24/mzaf_2377504467597068152.plus.aac.p.m4a", "17": "AudioPreview211/v4/d0/54/a9/d054a909-fe00-757a-b5fb-3760ea7cdf13/mzaf_15087080229874880055.plus.aac.p.m4a", "35": "AudioPreview211/v4/11/cb/bb/11cbbbcc-49f3-11e2-cbe9-9f8c02ce390f/mzaf_13150709707479713449.plus.aac.p.m4a", "37": "AudioPreview211/v4/f3/44/8e/f3448ec9-0637-5596-0591-64967a1b91e0/mzaf_48309923359714877.plus.aac.p.m4a", "78": "AudioPreview221/v4/ab/16/93/ab16933c-6203-3db9-9da9-513ff1c8496d/mzaf_16993612140334549994.plus.aac.p.m4a", "31": "AudioPreview211/v4/b7/dd/de/b7dddede-785b-7bbf-7e43-945ab2542775/mzaf_11034604021301436893.plus.aac.p.m4a", "33": "AudioPreview211/v4/b6/11/b6/b611b634-d2ea-3413-19be-b3c19daddfe5/mzaf_11228048896593074702.plus.aac.p.m4a", "32": "AudioPreview221/v4/36/ed/d6/36edd6a5-2093-3aea-43f3-318f2b75373b/mzaf_14646237435212422067.plus.aac.p.m4a", "39": "AudioPreview221/v4/b8/62/8e/b8628e33-44b4-c29d-c681-17cb1c81f0d7/mzaf_4326728538320140755.plus.aac.p.m4a", "48": "AudioPreview211/v4/2b/f1/f4/2bf1f47e-dc90-e06e-882d-b96d92154a71/mzaf_6398957887560442613.plus.aac.p.m4a", "29": "AudioPreview221/v4/d9/07/de/d907de57-4278-6d01-bf79-12591cbc4b5f/mzaf_17810630535208521925.plus.aac.p.m4a", "40": "AudioPreview211/v4/91/2a/da/912adae8-e2b3-28d6-16e7-f8066fbd4cf6/mzaf_4987592928218275561.plus.aac.p.m4a", "63": "AudioPreview221/v4/3d/b7/7d/3db77df0-d9a3-b60e-0714-41fd79b9ebff/mzaf_3692738463507322199.plus.aac.p.m4a", "12": "AudioPreview221/v4/3a/36/78/3a3678a0-9691-c5e8-9093-de6d017e920c/mzaf_7809220758450968632.plus.aac.p.m4a", "87": "AudioPreview221/v4/39/c4/14/39c4142f-e08c-b99a-f2e3-df3865010ee7/mzaf_4555062156833330992.plus.aac.p.m4a", "62": "AudioPreview221/v4/a7/6e/fb/a76efb31-b380-673f-886d-a31b8f763815/mzaf_1652288231289913225.plus.aac.p.m4a", "15": "AudioPreview211/v4/c1/b7/b7/c1b7b7fd-20f1-c3df-862e-0268be9327f7/mzaf_4423842615092267893.plus.aac.p.m4a", "45": "AudioPreview221/v4/6d/5f/5f/6d5f5fc9-192f-6d61-5899-c927e0e58caa/mzaf_2096574973565254208.plus.aac.p.m4a", "43": "AudioPreview125/v4/9e/c2/9e/9ec29e16-f828-7f71-2113-961e90126f3c/mzaf_18026643505823582327.plus.aac.p.m4a", "53": "AudioPreview211/v4/9c/d7/36/9cd7366a-c58b-3e23-5b9f-0ea89e4ba9fb/mzaf_14532490911490920601.plus.aac.p.m4a", "19": "AudioPreview211/v4/be/62/9f/be629f52-58c9-c5e9-a871-b25c826cfe9d/mzaf_11136940745057536408.plus.aac.p.m4a", "67": "AudioPreview211/v4/dd/73/c8/dd73c864-bd13-5c3c-c684-bc45e7e1b658/mzaf_11804343455496657686.plus.aac.p.m4a", "46": "AudioPreview211/v4/48/1b/dd/481bdd2e-b8b6-0010-cb44-e560588e7fbf/mzaf_15307347784701744575.plus.aac.p.m4a", "68": "AudioPreview211/v4/13/5a/61/135a6154-8ca2-0523-1fa2-f4ac0ea9e1e7/mzaf_13242749689945681184.plus.aac.p.m4a", "51": "AudioPreview211/v4/24/46/4b/24464b23-3549-34d6-d6a0-8ccd366ec46d/mzaf_7734851299967221725.plus.aac.p.m4a", "44": "AudioPreview211/v4/0c/ad/c0/0cadc05e-846a-b090-c7e9-6017df2e0ab5/mzaf_1775739195432502696.plus.aac.p.m4a", "22": "AudioPreview211/v4/93/dc/45/93dc455c-483f-8931-ef2e-cec30e2ed4bb/mzaf_3013383482601094146.plus.aac.p.m4a", "81": "AudioPreview211/v4/7f/28/22/7f282276-e463-79c2-b770-40c762df0c48/mzaf_3138918352191055941.plus.aac.p.m4a", "28": "AudioPreview211/v4/5b/17/4e/5b174e80-1047-7214-1077-d822ba1f9520/mzaf_5975692497663881329.plus.aac.p.m4a", "50": "AudioPreview221/v4/ac/c7/61/acc7619f-c1e3-e0a5-df9b-0329a35af062/mzaf_13106936727189536738.plus.aac.p.m4a", "64": "AudioPreview211/v4/c1/72/b5/c172b57b-0476-aeed-94d2-32d1a83562d1/mzaf_841448688891614243.plus.aac.p.m4a", "52": "AudioPreview211/v4/7b/45/22/7b452241-882c-409b-3a9b-23306b14286a/mzaf_8588243939716013218.plus.aac.p.m4a", "71": "AudioPreview211/v4/89/08/f7/8908f7f9-4910-22a8-a324-418ea5207f2f/mzaf_12806910320643098277.plus.aac.p.m4a", "54": "AudioPreview221/v4/39/9c/27/399c27fd-c9c0-140b-b4b9-d49c84c38dde/mzaf_2602497394807148469.plus.aac.p.m4a", "72": "AudioPreview211/v4/2a/00/e6/2a00e681-3390-f4fa-54c5-212859212f49/mzaf_14754088533424403872.plus.aac.p.m4a", "60": "AudioPreview221/v4/a3/30/8e/a3308eed-d8b7-e0b3-f09d-5e1b0f4d660a/mzaf_8517946447501075134.plus.aac.p.m4a", "38": "AudioPreview211/v4/cc/7c/82/cc7c82b6-0f0c-a362-952f-6389dbc603ba/mzaf_15156534524546439842.plus.aac.p.m4a", "66": "AudioPreview221/v4/84/ab/e5/84abe549-c9d6-3de2-cdd0-90e9256a637e/mzaf_7958095177960014950.plus.aac.p.m4a", "49": "AudioPreview211/v4/c3/1b/35/c31b35e5-c807-3d6e-e074-7024dd1f66c6/mzaf_15521703029726361948.plus.aac.p.m4a", "18": "AudioPreview211/v4/66/dc/bd/66dcbd68-b557-bdfd-f2c2-a05491758783/mzaf_13654489760720011690.plus.aac.p.m4a", "14": "AudioPreview221/v4/67/ad/5d/67ad5df9-c09a-4266-8aa5-01966bea4d8e/mzaf_14967349509285576473.plus.aac.p.m4a", "61": "AudioPreview221/v4/27/c2/c7/27c2c78c-318e-cd6c-deb4-ebcdfec2de24/mzaf_6964948339914536280.plus.aac.p.m4a", "76": "AudioPreview211/v4/00/53/c6/0053c6f7-6342-7a3d-37c5-60b896948bdb/mzaf_10727579274479911915.plus.aac.p.m4a", "20": "AudioPreview211/v4/bf/cd/7c/bfcd7c4b-b11c-b375-f6a3-63c860b07132/mzaf_11249934828225316946.plus.aac.p.m4a", "34": "AudioPreview211/v4/38/55/fe/3855feef-5884-9f0c-a1a5-5c1a9ff4e269/mzaf_16034847874510944537.plus.aac.p.m4a", "59": "AudioPreview211/v4/c8/a1/35/c8a1354a-28aa-639f-0d5a-ff843069a4b7/mzaf_7018698804833750599.plus.aac.p.m4a", "65": "AudioPreview221/v4/51/66/82/516682ee-7f6c-65d3-9dcf-3b4010bfd84d/mzaf_17833660519500156871.plus.aac.p.m4a", "21": "AudioPreview221/v4/0d/cb/ec/0dcbec41-5e9e-bd09-7cdd-fdff44acdf78/mzaf_17345185466754008149.plus.aac.p.m4a", "27": "AudioPreview221/v4/c0/3f/36/c03f367a-b66b-fd0a-a54c-30f8250c4410/mzaf_12768434238801682952.plus.aac.p.m4a", "36": "AudioPreview221/v4/45/72/4f/45724fc8-2e85-d5b1-dda0-775958e9b692/mzaf_1626542530959622659.plus.aac.p.m4a", "56": "AudioPreview221/v4/67/10/16/67101606-3869-ca44-6c03-e13d6322cb51/mzaf_1135399237022217274.plus.aac.p.m4a", "11": "AudioPreview221/v4/68/9e/f7/689ef7fe-14fe-a846-c87f-7d3b2d6344b1/mzaf_4167137058064023087.plus.aac.p.m4a", "86": "AudioPreview211/v4/c3/87/1f/c3871f7e-3260-d615-1c66-5fdca2c3a48f/mzaf_10721331211699880949.plus.aac.p.m4a", "23": "AudioPreview211/v4/34/31/d3/3431d34e-847f-5d66-df83-0bce688d997e/mzaf_18106743962423782018.plus.aac.p.m4a", "58": "AudioPreview211/v4/d7/e7/72/d7e77269-8dcf-3208-95ad-168a3d3e8a60/mzaf_9174486765256186106.plus.aac.p.m4a", "83": "AudioPreview211/v4/f7/18/af/f718afd0-1a4f-410d-bafa-809d548edb34/mzaf_10394250021096638941.plus.aac.p.m4a", "70": "AudioPreview211/v4/48/14/5f/48145fa9-a5b6-32a0-45e8-05af48e52b9c/mzaf_6315924685303002328.plus.aac.p.m4a", "57": "AudioPreview221/v4/70/41/42/70414259-14f5-245e-bd79-93c80401d556/mzaf_8687698460653166345.plus.aac.p.m4a", "24": "AudioPreview211/v4/6e/cd/b6/6ecdb6ba-22f7-1267-3c96-7d122cf12040/mzaf_113918575300206645.plus.aac.p.m4a", "30": "AudioPreview221/v4/e7/66/cb/e766cb32-d698-622b-578d-b6958226a113/mzaf_10070581768790620458.plus.aac.p.m4a", "16": "AudioPreview211/v4/a5/82/2d/a5822d67-2e65-fe95-511e-1f785d23e5cc/mzaf_8619467974951398014.plus.aac.p.m4a", "41": "AudioPreview211/v4/7b/90/59/7b9059ba-a8f2-2540-5bbb-d63a178bd8ce/mzaf_1797078659976130902.plus.aac.p.m4a", "69": "AudioPreview221/v4/a9/ac/85/a9ac858e-27d1-3954-18cb-515719b940cf/mzaf_6481412567419038094.plus.aac.p.m4a", "13": "AudioPreview221/v4/71/ae/ee/71aeeee4-d00d-e3a1-20dc-9c4d6d21a383/mzaf_16575662987330970143.plus.aac.p.m4a", "77": "AudioPreview221/v4/87/de/8d/87de8d4c-5420-73f9-4ea4-86b8db743958/mzaf_5563419343591496736.plus.aac.p.m4a", "55": "AudioPreview221/v4/f2/3b/0f/f23b0f67-0cd0-4b24-08fb-3475fb6e8e9e/mzaf_916346767634731159.plus.aac.p.m4a", "42": "AudioPreview211/v4/fe/d8/b2/fed8b286-6cb7-64b5-14b9-b09f749c12ac/mzaf_5257546778651691518.plus.aac.p.m4a", "89": "AudioPreview211/v4/7b/7d/84/7b7d84d1-52e9-7fac-0a4b-8fde4dc5acaa/mzaf_3506302354204978680.plus.aac.p.m4a"},STUMM='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+const fest=x=>HP[x[0]]&&{u:'https://audio-ssl.itunes.apple.com/itunes-assets/'+HP[x[0]],t:x[1]};
+const such=async x=>fest(x)||suche(x);
+// Song als Klangdaten holen: zuerst die hinterlegte Adresse, sonst über die Suche
+const klang=async(x,K)=>{const g=[];for(const w of[fest,suche]){let m;try{m=await w(x);if(!m)continue}catch(e){g.push('Suche: '+e.message);continue}
+ try{const s=new AbortController(),z=setTimeout(()=>s.abort(),12000);let b;try{const a=await fetch(m.u,{signal:s.signal});if(!a.ok)throw Error(a.status);b=await a.arrayBuffer()}finally{clearTimeout(z)}
+  return await new Promise((ja,nein)=>{const p=K.decodeAudioData(b,ja,e=>nein(e||Error('unlesbar')));p?.catch?.(nein)})}
+ catch(e){g.push('Datei: '+(e?.name=='AbortError'?'Zeit':e?.message||'unlesbar'));if(w==suche){delete merk[x[0]];try{localStorage.setItem('hoerproben2',JSON.stringify(merk))}catch{}}}}
+ throw Error(g.join(', '))};
+const suche=async x=>{if(merk[x[0]])return merk[x[0]];
  const d=await frag('https://itunes.apple.com/search?country=at&media=music&entity=song&limit=40&term='+encodeURIComponent(x[1]+' '+x[2])),rest=y=>y.trackName.slice(x[1].length);
  const f=d.results.filter(y=>y.previewUrl&&glatt(y.artistName).includes(glatt(x[2]))&&glatt(y.trackName).startsWith(glatt(x[1])));
  const wert=y=>(glatt(y.trackName)==glatt(x[1])?4:/remaster/i.test(rest(y))?3:/version|edit/i.test(rest(y))?1:2)-(schlecht.test(rest(y))?9:0)-(schlecht.test(y.collectionName||'')?3:0)+(glatt(y.artistName)==glatt(x[2])?1:0);const t=f.sort((a,b)=>wert(b)-wert(a))[0];if(!t)throw Error('nicht gefunden');
@@ -289,7 +297,7 @@ const an=()=>{if(ac){ac.resume();return}
  pfeif=ac.createOscillator();pfeifG=G(0,aus);pfeif.connect(pfeifG);pfeif.start();nebenG=G(0,aus);
  neben=ac.createOscillator();neben.type='triangle';const ng=G(0,nebenG);neben.connect(ng);neben.start();programm(ng);
  liedG=G(0,aus);liedF=ac.createBiquadFilter();liedF.type='lowpass';liedF.frequency.value=700;liedF.connect(liedG);
- el.muted=true;el.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';el.play().catch(()=>{});
+ el.muted=true;el.src=STUMM;el.play().catch(()=>{});
  try{speechSynthesis.speak(new SpeechSynthesisUtterance(' '))}catch{}};
 // Donauwalzer, ein paar Takte, und Morsezeichen als andere Sender
 const W=[62,62,66,69,69,0,81,81,0,78,78,0,62,62,66,69,69,0,81,81,0,79,79,0],M='.-. .. . .-.. .. -..- -..- ';
@@ -336,9 +344,9 @@ const fang=n=>{if(ort||!wahl)return;if(stand=='laedt'&&n<48){ruhe=setTimeout(()=
  male();mische();try{navigator.vibrate?.([30,900,60])}catch{}};
 const sprich=x=>{art2='wort';try{const u=new SpeechSynthesisUtterance(`Hier ist die Kurzwelle auf ${ort[0]} Komma ${String(ort[1]).padStart(2,'0').split('').map(z=>z=='0'?'null':z).join(' ')}. Nur für dich: ${x[1]}, von ${x[2]}.`);u.lang='de-DE';u.rate=.86;u.pitch=.8;const o=ort;setTimeout(()=>{if(ort==o)speechSynthesis.speak(u)},2600)}catch{}};
 const lade=async x=>{const l=++lauf;puffer=null;stand='laedt';lampe('warm');hinweis();const fertig=(s,c)=>{if(l!=lauf)return;stand=s;lampe(c);hinweis()};
- try{const m=await such(x);if(l!=lauf)return;
-  try{const a=await fetch(m.u);if(!a.ok)throw 0;const p=await ac.decodeAudioData(await a.arrayBuffer());if(l!=lauf)return;puffer=p;fertig('puffer','gut')}
-  catch{await new Promise((ja,nein)=>{el.oncanplay=ja;el.onerror=nein;el.muted=true;el.src=m.u;el.play().catch(()=>{});setTimeout(nein,7000)});fertig('el','gut')}}
+ try{
+  try{const p=await klang(x,ac);if(l!=lauf)return;puffer=p;fertig('puffer','gut')}
+  catch{const m=await such(x);if(l!=lauf)return;await new Promise((ja,nein)=>{el.oncanplay=ja;el.onerror=nein;el.muted=true;el.src=m.u;el.play().catch(()=>{});setTimeout(nein,7000)});fertig('el','gut')}}
  catch{fertig('weg','weg')}};
 const taste=z=>{an();klick();const t=performance.now(),mitten=wahl&&(gedreht.grob||gedreht.fein)&&!ort,schnell=t-zifferZeit<1600;
  if(!ein){ein=true;kasten.classList.add('strom');zu(aus.gain,.9,.7)}
@@ -361,15 +369,15 @@ for(const w of['grob','fein']){const k=$(w),grad=w=='grob'?14:26;let id=null,a,r
  k.addEventListener('keydown',e=>{const s={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(s){e.preventDefault();schritt(s)}})}
 
 /* ---------- Wal ---------- */
-const see=$('see'),W0=.25;let wc,wg,wnass,wmeer,wruf,lagen=[],wv=W0,wseit=0,wstand='',wneu=0,wsong,wid=0,es,letzte=new Set(),wuhr,bandZeit=0,amEnde=true,wtick=0,klarZeit,gespult;
+const see=$('see'),W0=.25;let wc,wg,wnass,wmeer,wruf,lagen=[],wv=W0,wseit=0,wstand='',wneu=0,wsong,wid=0,es,letzte=new Set(),wuhr,bandZeit=0,amEnde=true,wtick=0,klarZeit,gespult,wgrund='',wband=false;
 $('sterne').innerHTML=Array.from({length:46},(_,i)=>`<circle cx="${(i*83.7+17)%390}" cy="${(i*i*7.3+11*i)%172+6}" r="${.6+i%4*.32}" opacity="${.35+i%5*.13}"/>`).join('');
 const zeit=s=>(s/60|0)+':'+String(s%60|0).padStart(2,'0'),uhrzeit=ms=>new Date(ms).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'})+' Uhr';
 const wdauer=()=>(Date.now()-wseit)/1000,wreihe=v=>1100*(19000/1100)**((v-W0)/(1-W0));
 const wmale=()=>{see.classList.toggle('an2',!!wc);see.classList.toggle('bereit',wstand=='bereit'||wstand=='offen');see.classList.toggle('offen',wstand=='offen');
  const t=$('wtipp');if(t.hidden)return;const test='<br><button id="wtest">Nur ein Handy? Testsong nehmen</button>';
  const h=!wc?'<b>1. Tippe auf Abspielen</b>Danach liegt das Handy einfach offen am Tisch.'
- :!wstand?'<b>2. Songs am anderen Handy</b>rielixx.github.io/ohrwurm öffnen, bei einem Song 5 bis 8 Sekunden bleiben, dann weiterwischen.<div id="wnetz"></div>'+test
- :wstand=='laedt'?`<b>${wsong[1]} ist da</b>Er mischt sich gerade leise unter den Wal. Gleich geht der Stern auf.`
+ :!wstand?'<b>2. Songs am anderen Handy</b>rielixx.github.io/ohrwurm öffnen, bei einem Song 5 Sekunden bleiben, dann weiterwischen. Kurz darauf leuchtet links neben dem Mond der große Stern.<div id="wnetz"></div>'+test
+ :wstand=='laedt'?(wgrund?`<b>${wsong[1]} ist angekommen</b>Aber der Song lädt hier nicht (${wgrund}). Ich versuche es weiter.`:`<b>${wsong[1]} ist da</b>Er mischt sich gerade leise unter den Wal. Gleich geht der Stern auf.`)
  :wstand=='bereit'?'<b>3. Der Stern leuchtet</b>Links neben dem Mond. Jetzt beide Handys in den Flugmodus, dann auf den Wal tippen.'
  :wv<1?'<b>4. Tempo auf 1 ziehen</b>Der orange Regler, ganz nach rechts.'
  :!gespult?'<b>5. Zurückspulen</b>Zieh den weißen Punkt auf der Zeitleiste ganz nach links.'
@@ -384,21 +392,29 @@ const wstarte=()=>{if(wc)return;try{navigator.audioSession&&(navigator.audioSess
  const ns=K.createBufferSource();ns.buffer=nb;ns.loop=true;wmeer=G(.22,wg);ns.connect(wmeer);ns.start();
  wruf=G(1,wg);wruf.connect(hall);
  wseit=Date.now();wv=W0;amEnde=true;bandZeit=0;wtick=performance.now();
+ el.muted=true;el.src=STUMM;el.play().catch(()=>{});
  const id=++wid;const rufe=()=>{if(id!=wid)return;walruf();setTimeout(rufe,4200+Math.random()*4200)};setTimeout(rufe,900);
- such(zufall(L)[0]).then(wlade).then(p=>{if(id==wid&&!wstand)lage(p,5)}).catch(()=>{});
+ hol(zufall(L)[0]).then(p=>{if(id==wid&&!wstand)lage(p,5)}).catch(()=>{});
  hoere(id);wuhr=setInterval(wticke,100);try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}wmale()};
 const RUFE=[[150,290,240,120],[320,210,260,170],[110,130,420,300],[480,260,300,140],[190,180,340,520]];
 const walruf=()=>{const t=wc.currentTime+.05,f=RUFE[Math.random()*RUFE.length|0],l=2.2+Math.random()*2.2,q=.85+Math.random()*.4;
  for(const [m,a] of[[1,.16],[2,.07],[3.01,.025]]){const o=wc.createOscillator(),g=wc.createGain();o.type='sine';f.forEach((x,i)=>i?o.frequency.exponentialRampToValueAtTime(x*m*q,t+l*i/3):o.frequency.setValueAtTime(x*m*q,t));
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(a,t+.5);g.gain.setValueAtTime(a,t+l*.6);g.gain.exponentialRampToValueAtTime(.0001,t+l);o.connect(g).connect(wruf);o.start(t);o.stop(t+l+.1)}};
-const wlade=async m=>{const a=await fetch(m.u);if(!a.ok)throw Error('Netz');return wc.decodeAudioData(await a.arrayBuffer())};
+// fertig geladene Songs aufheben, damit der Stern sofort aufgehen kann
+const vorrat=new Map();const hol=x=>{const n=x[0];if(!vorrat.has(n)){while(vorrat.size>3)vorrat.delete(vorrat.keys().next().value);const p=klang(x,wc);vorrat.set(n,p);p.catch(()=>{if(vorrat.get(n)==p)vorrat.delete(n)})}return vorrat.get(n)};
 const quelle=(y,wo,s)=>{y.q?.stop(wc.currentTime+.09);if(y.h){wzu(y.h.gain,0,.08)}const q=wc.createBufferSource(),h=wc.createGain();h.gain.value=0;q.buffer=y.p;q.loop=true;q.playbackRate.value=wv;q.connect(h).connect(y.f);q.start(0,wo%y.p.duration);wzu(h.gain,1,s);y.q=q;y.h=h};
+const leise=s=>{for(const a of lagen){wzu(a.g.gain,0,s);setTimeout(()=>{try{a.q.stop()}catch{}},s*1000+200)}lagen=[]};
 const lage=(p,s)=>{const y={p,g:wc.createGain(),f:wc.createBiquadFilter()};y.f.type='lowpass';y.f.frequency.value=wreihe(wv);y.g.gain.value=0;y.f.connect(y.g);y.g.connect(wg);y.g.connect(wnass);quelle(y,wdauer()*W0,.05);
- for(const a of lagen){wzu(a.g.gain,0,s);setTimeout(()=>{try{a.q.stop()}catch{}},s*1000+200)}wzu(y.g.gain,1,s);lagen=[y]};
-const empfange=async n=>{const x=nach(n);if(!wc||!x||wstand=='offen'||wsong==x)return;wsong=x;wstand='laedt';wmale();const id=wid,c=++wneu;
- for(let v=0;v<6;v++)try{const p=await wlade(await such(x));if(id!=wid||c!=wneu||wstand=='offen')return;lage(p,7);setTimeout(()=>{if(id==wid&&c==wneu&&wstand=='laedt'){wstand='bereit';wmale()}},7200);return}catch{await new Promise(r=>setTimeout(r,1500));if(id!=wid||c!=wneu)return}
- wsong=null;wstand='';wmale()};
-let andere=null;const nachricht=t=>{const g=/^da\.(\w+)\.(\d+)\.(\d+)$/.exec(t||'');if(g){andere={n:+g[2],seit:Date.now()-g[3],da:Date.now()};see.classList.add('besuch');return}
+ leise(s);wzu(y.g.gain,1,s);lagen=[y]};
+// Notlösung, wenn der Song nicht als Klangdaten zu haben ist: als normales Tonband abspielen
+const alsBand=async x=>{for(const f of[fest,suche])try{const m=await f(x);if(!m)continue;await new Promise((ja,nein)=>{const z=setTimeout(()=>nein(Error('Zeit')),8000);el.oncanplay=()=>{clearTimeout(z);ja()};el.onerror=()=>{clearTimeout(z);nein(Error('Band'))};el.muted=true;el.src=m.u;el.play().catch(()=>{})});return true}catch{}return false};
+const bandTempo=v=>{if(!wband)return;try{el.playbackRate=Math.max(.5,v)}catch{}el.muted=v<.5;if(v>=.5&&el.paused)el.play().catch(()=>{})};
+const empfange=async n=>{const x=nach(n);if(!wc||!x||wstand=='offen'||wsong==x)return;wsong=x;wstand='laedt';wgrund='';wmale();const id=wid,c=++wneu,alt=()=>id!=wid||c!=wneu||wstand=='offen';
+ const fertig=ms=>{setTimeout(()=>{if(!alt()&&wstand=='laedt'){wstand='bereit';wmale()}},ms)};
+ for(let v=1;;v++){try{const p=await hol(x);if(alt())return;wband=false;el.pause();lage(p,3);return fertig(3100)}catch(e){if(alt())return;wgrund=e.message;wmale();
+   if(v>1){const g=await alsBand(x);if(alt())return;if(g){wband=true;leise(2);return fertig(300)}}}
+  await new Promise(r=>setTimeout(r,Math.min(6000,v*1200)));if(alt())return}};
+let andere=null;const nachricht=t=>{const g=/^da\.(\w+)\.(\d+)\.(\d+)$/.exec(t||'');if(g){andere={n:+g[2],seit:Date.now()-g[3],da:Date.now()};see.classList.add('besuch');if(wc&&wstand!='offen'&&+g[3]>1800&&nach(+g[2]))hol(nach(+g[2])).catch(()=>{});return}
  const m=/^(\d\d)\.(\d+)$/.exec(t||'');if(!m||letzte.has(t))return;letzte.add(t);empfange(+m[1])};
 const hoere=id=>{es?.zu();es=leitung(t=>{if(id==wid)nachricht(t)})};
 const verbindung=()=>{const o=es?.offen()||0,b=andere&&Date.now()-andere.da<13000;see.classList.toggle('besuch',!!b);const v=$('wnetz');if(!v)return;const x=b&&nach(andere.n);v.innerHTML=(o?'Dieses Handy: verbunden':'Dieses Handy: <u>keine Verbindung</u>')+'<br>'+(!b?'Anderes Handy: <u>nicht zu sehen</u>':'Anderes Handy: verbunden, '+(x?'bei „'+x[1]+'“ seit '+Math.round((Date.now()-andere.seit)/1000)+' s':'noch auf der Startseite'))};
@@ -406,25 +422,26 @@ const wticke=()=>{verbindung();const t=performance.now(),d=(t-wtick)/1000,D=wdau
  const s=$('spule');s.max=Math.max(.1,D);s.value=bandZeit;s.style.setProperty('--p',Math.min(100,bandZeit/Math.max(.1,D)*100)+'%');$('uhr').textContent=amEnde?'läuft seit '+uhrzeit(wseit):uhrzeit(wseit+bandZeit*1000);$('dauer').textContent=amEnde?zeit(D):zeit(bandZeit)+' / '+zeit(D)};
 const tempo=v=>{if(v>.965)v=1;const war=wv;wv=v;const t=wc.currentTime,y=lagen[0],d=(v-W0)/(1-W0);if(y){y.q.playbackRate.setTargetAtTime(v,t,.06);y.f.frequency.setTargetAtTime(wreihe(v),t,.06)}
  wruf.gain.setTargetAtTime(Math.max(0,1-d*2.2),t,.1);wmeer.gain.setTargetAtTime(.22*(1-d),t,.1);wnass.gain.setTargetAtTime(.55*(1-d)**1.5,t,.1);
- $('wal').style.setProperty('--d',d);$('tempo').style.setProperty('--p',d*100+'%');const z=v.toFixed(2).replace('.',',').replace(',00','');$('tz').textContent=z;$('tx').textContent='Tempo '+z;
+ bandTempo(v);$('wal').style.setProperty('--d',d);$('tempo').style.setProperty('--p',d*100+'%');const z=v.toFixed(2).replace('.',',').replace(',00','');$('tz').textContent=z;$('tx').textContent='Tempo '+z;
  clearTimeout(klarZeit);if(v==1){$('spule').disabled=false;klarZeit=setTimeout(()=>{see.classList.add('klar');$('wt').textContent=wsong[1]},2200)}else see.classList.remove('klar');if(war!=v)wmale()};
 $('tempo').addEventListener('input',e=>tempo(+e.target.value));$('tempo').addEventListener('change',e=>{if(wv==1)e.target.value=1});
-let spulT=0;$('spule').addEventListener('input',e=>{bandZeit=+e.target.value<wdauer()*.03?0:+e.target.value;amEnde=false;const t=performance.now();if(lagen[0]&&t-spulT>110){spulT=t;quelle(lagen[0],bandZeit*W0,.05)}});
-$('spule').addEventListener('change',()=>{if(lagen[0])quelle(lagen[0],bandZeit*W0,.05);if(bandZeit<1){gespult=true;wmale()}});
+let spulT=0;$('spule').addEventListener('input',e=>{bandZeit=+e.target.value<wdauer()*.03?0:+e.target.value;amEnde=false;const t=performance.now();if(lagen[0]&&t-spulT>110){spulT=t;quelle(lagen[0],bandZeit*W0,.05)}else if(wband&&t-spulT>110){spulT=t;bandHin()}});
+const bandHin=()=>{try{el.currentTime=bandZeit*W0%(el.duration||30)}catch{}};
+$('spule').addEventListener('change',()=>{if(lagen[0])quelle(lagen[0],bandZeit*W0,.05);else if(wband)bandHin();if(bandZeit<1){gespult=true;wmale()}});
 $('wplay').onclick=wstarte;
 $('tier').addEventListener('click',()=>{if(!wc)return;$('blasen').innerHTML=[0,1,2,3,4].map(i=>`<circle class="blase" cx="${52+i*9}" cy="${392-i*7}" r="${3+i%3*2}" style="animation-delay:${i*.18}s"/>`).join('');if(wstand=='bereit'){wstand='offen';$('wname').children[0].textContent=wsong[1];$('wname').children[1].textContent=wsong[2];wmale()}});
-halten($('mond'),()=>{if(!wc)return;wid++;wneu++;clearInterval(wuhr);clearTimeout(klarZeit);es?.zu();es=null;const a=wc;wzu(wg.gain,0,.4);setTimeout(()=>a.close(),700);wc=null;lagen=[];wstand='';wsong=null;andere=null;see.classList.remove('besuch');gespult=false;wv=W0;amEnde=true;$('tempo').value=W0;$('tempo').style.setProperty('--p','0%');$('tz').textContent='0,25';$('tx').textContent='Tempo 0,25';$('wt').textContent='Buckelwal vor Island';$('spule').disabled=true;$('wal').style.setProperty('--d',0);see.classList.remove('klar');wmale()});
+halten($('mond'),()=>{if(!wc)return;wid++;wneu++;clearInterval(wuhr);clearTimeout(klarZeit);es?.sende('neu.'+Date.now());{const l=es;setTimeout(()=>l?.zu(),900)}es=null;wband=false;wgrund='';el.muted=true;el.pause();const a=wc;wzu(wg.gain,0,.4);setTimeout(()=>a.close(),700);wc=null;lagen=[];wstand='';wsong=null;andere=null;see.classList.remove('besuch');gespult=false;wv=W0;amEnde=true;$('tempo').value=W0;$('tempo').style.setProperty('--p','0%');$('tz').textContent='0,25';$('tx').textContent='Tempo 0,25';$('wt').textContent='Buckelwal vor Island';$('spule').disabled=true;$('wal').style.setProperty('--d',0);see.classList.remove('klar');wmale()});
 
 /* ---------- Soundcheck ---------- */
 const sortiert=[...L].sort((a,b)=>a[0]-b[0]),spieler=new Audio();
 $('liste').innerHTML=sortiert.map(x=>`<button data-n="${x[0]}"><b>${x[0]}</b><span>${x[1]}<small>${x[2]}</small></span><em></em></button>`).join('');
 const teste=async(x,hoer,voll=hoer)=>{const b=$('liste').querySelector(`[data-n="${x[0]}"]`),e=b.lastElementChild;e.textContent='sucht …';try{const m=await such(x);b.className='ok';b.querySelector('small').textContent=x[2]+', gefunden: '+m.t;e.textContent='passt';if(voll){e.textContent='lädt …';try{const p=await new OfflineAudioContext(1,8000,44100).decodeAudioData(await(await fetch(m.u)).arrayBuffer());e.textContent='passt, Zeitlupe geht ('+Math.round(p.duration)+' s)'}catch{e.textContent='passt, ohne Zeitlupe'}}if(hoer){spieler.src=m.u;await spieler.play()}}catch(f){b.className='no';e.textContent=f.message=='Netz'||f.message=='Zeit'?'keine Verbindung':f.message=='nicht gefunden'?f.message:'nur stumm'}};
 $('liste').onclick=e=>{const b=e.target.closest('button');if(b){spieler.pause();teste(nach(+b.dataset.n),1)}};
-$('alle').onclick=async()=>{$('alle').disabled=true;for(const x of sortiert){const neu=!merk[x[0]];await teste(x,0,x==sortiert[0]);if(neu)await new Promise(r=>setTimeout(r,3000))}const n=$('liste').querySelectorAll('.ok').length;$('alle').textContent=n+' von 80 passen, noch einmal prüfen';$('alle').disabled=false;const kurz=u=>u.replace('https://audio-ssl.itunes.apple.com/itunes-assets/','');const pz=t=>{let h=7;for(const c of t)h=(h*31+c.charCodeAt(0))%99991;return h};$('roh').textContent=sortiert.map(x=>merk[x[0]]?x[0]+' '+pz(kurz(merk[x[0]].u))+' '+kurz(merk[x[0]].u):x[0]+' -').join('\n')};
+$('alle').onclick=async()=>{$('alle').disabled=true;const K=new OfflineAudioContext(1,8000,44100);let gut=0;for(const x of sortiert){const b=$('liste').querySelector(`[data-n="${x[0]}"]`),e=b.lastElementChild;e.textContent='lädt …';try{const p=await klang(x,K);gut++;b.className='ok';e.textContent='lädt, '+Math.round(p.duration)+' s'}catch(f){b.className='no';e.textContent=f.message}$('alle').textContent=gut+' von '+L.length+' laden'}$('alle').disabled=false};
 
 /* ---------- Ansicht ---------- */
-const ansicht=()=>{const h=location.hash.slice(1)||document.documentElement.dataset.v,z=h=='ueben'?'radio':h=='wal'||h=='wal-ueben'?'wal':['radio','probe'].includes(h)?h:'feed';document.querySelectorAll('main').forEach(m=>m.classList.toggle('an',m.id==z));if(z=='feed'){if(!feed.children.length)karten();draht??=leitung(null,melde)}else if(z=='radio'){$('tipp').hidden=h!='ueben';male();document.title='Kurzwelle';try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}}else if(z=='wal'){$('wtipp').hidden=h!='wal-ueben';document.title='Buckelwal';wmale()}};
+const ansicht=()=>{const h=location.hash.slice(1)||document.documentElement.dataset.v,z=h=='ueben'?'radio':h=='wal'||h=='wal-ueben'?'wal':['radio','probe'].includes(h)?h:'feed';document.querySelectorAll('main').forEach(m=>m.classList.toggle('an',m.id==z));if(z=='feed'){if(!feed.children.length)karten();draht??=leitung(t=>{if(t.startsWith('neu.'))neueRunde()},melde)}else if(z=='radio'){$('tipp').hidden=h!='ueben';male();document.title='Kurzwelle';try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}}else if(z=='wal'){$('wtipp').hidden=h!='wal-ueben';document.title='Buckelwal';wmale()}};
 addEventListener('hashchange',ansicht);ansicht();
-const FASSUNG='31203121';fetch(document.documentElement.dataset.v?'../fassung.txt?'+Date.now():'fassung.txt?'+Date.now(),{cache:'no-store'}).then(a=>a.ok?a.text():'').then(t=>{t=t.trim();if(t&&t!=FASSUNG&&!location.search.includes('f='+t))location.replace(location.pathname+'?f='+t+location.hash)}).catch(()=>{});
+const FASSUNG='31203716';fetch(document.documentElement.dataset.v?'../fassung.txt?'+Date.now():'fassung.txt?'+Date.now(),{cache:'no-store'}).then(a=>a.ok?a.text():'').then(t=>{t=t.trim();if(t&&t!=FASSUNG&&!location.search.includes('f='+t))location.replace(location.pathname+'?f='+t+location.hash)}).catch(()=>{});
 }
 </script></body></html>
