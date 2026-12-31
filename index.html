@@ -190,14 +190,14 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)seit=perfo
 addEventListener('resize',()=>{const e=feed.children[jetzt];if(e&&feed.classList.contains('an'))feed.scrollTop=e.offsetTop});
 
 /* ---------- Hörproben ---------- */
-const glatt=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,''),schlecht=/karaoke|live|remix|cover|acoustic|akustik|instrumental|tribute|edit|sped|slowed|demo|mix/i;
-const merk={};try{Object.assign(merk,JSON.parse(localStorage.getItem('hoerproben')||'{}'))}catch{}
+const glatt=s=>s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,''),schlecht=/karaoke|live|remix|cover|acoustic|akustik|instrumental|tribute|sped|slowed|demo|mix|symphon|orchest|unplugged|session|a cappella|medley|re-?record|cast/i;
+const merk={};try{Object.assign(merk,JSON.parse(localStorage.getItem('hoerproben2')||'{}'))}catch{}
 const frag=u=>new Promise((ja,nein)=>{const c='cb'+Math.random().toString(36).slice(2),s=document.createElement('script'),z=setTimeout(()=>nein(Error('Zeit')),8000);window[c]=d=>{clearTimeout(z);s.remove();ja(d)};s.onerror=()=>{clearTimeout(z);nein(Error('Netz'))};s.src=u+'&callback='+c;document.body.append(s)});
 const such=async x=>{if(merk[x[0]])return merk[x[0]];
  const d=await frag('https://itunes.apple.com/search?country=at&media=music&entity=song&limit=40&term='+encodeURIComponent(x[1]+' '+x[2])),rest=y=>y.trackName.slice(x[1].length);
  const f=d.results.filter(y=>y.previewUrl&&glatt(y.artistName).includes(glatt(x[2]))&&glatt(y.trackName).startsWith(glatt(x[1])));
- const t=f.find(y=>!schlecht.test(rest(y)+(y.collectionName||'')))||f.find(y=>!schlecht.test(rest(y)))||f[0];if(!t)throw Error('nicht gefunden');
- merk[x[0]]={u:t.previewUrl,t:t.trackName};try{localStorage.setItem('hoerproben',JSON.stringify(merk))}catch{}return merk[x[0]]};
+ const wert=y=>(glatt(y.trackName)==glatt(x[1])?4:/remaster/i.test(rest(y))?3:/version|edit/i.test(rest(y))?1:2)-(schlecht.test(rest(y))?9:0)-(schlecht.test(y.collectionName||'')?3:0)+(glatt(y.artistName)==glatt(x[2])?1:0);const t=f.sort((a,b)=>wert(b)-wert(a))[0];if(!t)throw Error('nicht gefunden');
+ merk[x[0]]={u:t.previewUrl,t:t.trackName};try{localStorage.setItem('hoerproben2',JSON.stringify(merk))}catch{}return merk[x[0]]};
 
 /* ---------- Radio: Klang ---------- */
 let ac,aus,rausch,rauschF,pfeif,pfeifG,neben,nebenG,liedG,liedF,lied,el=new Audio();el.loop=true;el.preservesPitch=false;el.playsInline=true;
@@ -262,9 +262,9 @@ for(const w of['grob','fein']){const k=$(w);let a,rest=0,rot=0,tz=0;const win=e=
 /* ---------- Soundcheck ---------- */
 const sortiert=[...L].sort((a,b)=>a[0]-b[0]),spieler=new Audio();
 $('liste').innerHTML=sortiert.map(x=>`<button data-n="${x[0]}"><b>${x[0]}</b><span>${x[1]}<small>${x[2]}</small></span><em></em></button>`).join('');
-const teste=async(x,hoer)=>{const b=$('liste').querySelector(`[data-n="${x[0]}"]`),e=b.lastElementChild;e.textContent='sucht …';try{const m=await such(x);b.className='ok';b.querySelector('small').textContent=x[2]+', gefunden: '+m.t;e.textContent='passt';if(hoer){spieler.src=m.u;await spieler.play()}}catch(f){b.className='no';e.textContent=f.message=='Netz'||f.message=='Zeit'?'keine Verbindung':f.message=='nicht gefunden'?f.message:'nur stumm'}};
+const teste=async(x,hoer,voll=hoer)=>{const b=$('liste').querySelector(`[data-n="${x[0]}"]`),e=b.lastElementChild;e.textContent='sucht …';try{const m=await such(x);b.className='ok';b.querySelector('small').textContent=x[2]+', gefunden: '+m.t;e.textContent='passt';if(voll){e.textContent='lädt …';try{const p=await new OfflineAudioContext(1,8000,44100).decodeAudioData(await(await fetch(m.u)).arrayBuffer());e.textContent='passt, Zeitlupe geht ('+Math.round(p.duration)+' s)'}catch{e.textContent='passt, ohne Zeitlupe'}}if(hoer){spieler.src=m.u;await spieler.play()}}catch(f){b.className='no';e.textContent=f.message=='Netz'||f.message=='Zeit'?'keine Verbindung':f.message=='nicht gefunden'?f.message:'nur stumm'}};
 $('liste').onclick=e=>{const b=e.target.closest('button');if(b){spieler.pause();teste(nach(+b.dataset.n),1)}};
-$('alle').onclick=async()=>{$('alle').disabled=true;for(const x of sortiert){const neu=!merk[x[0]];await teste(x);if(neu)await new Promise(r=>setTimeout(r,3000))}const n=$('liste').querySelectorAll('.ok').length;$('alle').textContent=n+' von 80 passen, noch einmal prüfen';$('alle').disabled=false};
+$('alle').onclick=async()=>{$('alle').disabled=true;for(const x of sortiert){const neu=!merk[x[0]];await teste(x,0,x==sortiert[0]);if(neu)await new Promise(r=>setTimeout(r,3000))}const n=$('liste').querySelectorAll('.ok').length;$('alle').textContent=n+' von 80 passen, noch einmal prüfen';$('alle').disabled=false};
 
 /* ---------- Ansicht ---------- */
 const ansicht=()=>{const h=location.hash.slice(1),z=['radio','probe'].includes(h)?h:'feed';document.querySelectorAll('main').forEach(m=>m.classList.toggle('an',m.id==z));if(z=='feed'){if(!feed.children.length)karten()}else if(z=='radio'){male();document.title='Kurzwelle';try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}}};
