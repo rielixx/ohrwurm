@@ -260,9 +260,9 @@ const messe=()=>{const h=rolle.clientHeight;if(!h)return;const s=oben(),n=Math.r
 const setze=(neu,gross)=>{const alt=new Map(ord.map((x,r)=>[x,r]));ord=neu;neu.forEach((x,r)=>{const e=kachel.get(x),d=(alt.get(x)??r)-r;if(e.r===r)return;e.r=r;
   e.style.zIndex=gross&&Math.abs(d)>2?(d>0?3:2):1;e.style.transitionDelay=gross&&Math.abs(d)>2?(Math.random()*180|0)+'ms':'0ms';e.style.transform=`translate3d(0,calc(var(--h)*${r}),0)`;
   if(d){e.p.textContent=(d>0?'▲':'▼')+Math.abs(d);e.p.className=d>0?'auf':'ab'}})};
-const liste=()=>{const B=zufall(L);bahn.innerHTML=B.map((x,r)=>`<b style="top:calc(var(--h)*${r})">${r+1}</b>`).join('');
+const liste=()=>{const B=zufall(L);ord=B.map(x=>x[0]);messe();bahn.innerHTML=B.map((x,r)=>`<b style="top:calc(var(--h)*${r})">${r+1}</b>`).join('');
  B.forEach((x,r)=>{const e=document.createElement('div'),f=F[(r*4+(r/9|0))%9];e.className='z';e.style.cssText=`--a:${f[0]};--b:${f[1]};--l:${Math.max(9,x[1].length)}`;e.innerHTML=`<strong></strong><span></span><i></i>`;e.children[0].textContent=x[1];e.children[1].textContent=x[2];e.p=e.children[2];
-  e.style.transform=`translate3d(0,calc(var(--h)*${r}),0)`;e.r=r;kachel.set(x[0],e);bahn.append(e)});ord=B.map(x=>x[0]);messe()};
+  e.style.transform=`translate3d(0,calc(var(--h)*${r}),0)`;e.r=r;kachel.set(x[0],e);bahn.append(e)})};
 // kleine Bewegungen, damit die Liste immer lebt: Nachbarn tauschen die Plätze
 const zittern=()=>{const s=oben()|0,neu=[...ord],frei=new Set();for(let k=0;k<6;k++){const r=k<2?s+(Math.random()*7|0):Math.random()*(ord.length-1)|0;if(r<0||r+1>=ord.length||frei.has(r)||frei.has(r+1))continue;frei.add(r);frei.add(r+1);[neu[r],neu[r+1]]=[neu[r+1],neu[r]]}setze(neu)};
 let such0=folge(),phase='frei',zugT=0,s0=0,tat=false,stumm=0,extra=0,ruheT=performance.now(),sLetzt=0,finger0=0,zitterT=0,los0=false,spur=0;
@@ -283,7 +283,7 @@ const takt=()=>{if(!feed.classList.contains('an')||!ord.length||document.hidden)
  if(j-zitterT>2300&&ruhe>300){zitterT=j;zittern()}};
 setInterval(takt,120);
 for(const[n,v]of[['touchstart',1],['touchend',0],['touchcancel',0]])rolle.addEventListener(n,()=>{finger0=v;ruheT=performance.now()},{passive:true});
-setInterval(()=>{$('uhr0').textContent=new Date().toLocaleTimeString('de-AT')},1000);
+const uhr0=()=>$('uhr0').textContent=new Date().toLocaleTimeString('de-AT');uhr0();setInterval(uhr0,1000);
 // kleiner MQTT-Klient (3.1.1, QoS 0) für zwei öffentliche Vermittler gleichzeitig
 const KANAL='ohrwurm/q7v2kd9m/lied',VERMITTLER=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
 const leitung=(hoer,bereit)=>{const T=new TextEncoder(),K=[],zuletzt=[];let aus=false;
@@ -482,6 +482,6 @@ $('alle').onclick=async()=>{$('alle').disabled=true;const K=new OfflineAudioCont
 /* ---------- Ansicht ---------- */
 const ansicht=()=>{const h=location.hash.slice(1)||document.documentElement.dataset.v,z=h=='ueben'?'radio':h=='wal'||h=='wal-ueben'?'wal':['radio','probe'].includes(h)?h:'feed';document.querySelectorAll('main').forEach(m=>m.classList.toggle('an',m.id==z));if(z=='feed'){if(!ord.length)liste();draht??=leitung(t=>{if(gehoert.has(t))return;if(/^(neu|los)\./.test(t)){gehoert.add(t);t[0]=='n'?neueRunde():gewaehlt||(los0=true,phase=='pause'&&(phase='frei'))}},melde)}else if(z=='radio'){funk??=leitung(funkt);$('tipp').hidden=h!='ueben';male();document.title='Kurzwelle';try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}}else if(z=='wal'){$('wtipp').hidden=h!='wal-ueben';document.title='Buckelwal';wmale()}};
 addEventListener('hashchange',ansicht);ansicht();
-const FASSUNG='01001903';fetch(document.documentElement.dataset.v?'../fassung.txt?'+Date.now():'fassung.txt?'+Date.now(),{cache:'no-store'}).then(a=>a.ok?a.text():'').then(t=>{t=t.trim();if(t&&t!=FASSUNG&&!location.search.includes('f='+t))location.replace(location.pathname+'?f='+t+location.hash)}).catch(()=>{});
+const FASSUNG='01002511';fetch(document.documentElement.dataset.v?'../fassung.txt?'+Date.now():'fassung.txt?'+Date.now(),{cache:'no-store'}).then(a=>a.ok?a.text():'').then(t=>{t=t.trim();if(t&&t!=FASSUNG&&!location.search.includes('f='+t))location.replace(location.pathname+'?f='+t+location.hash)}).catch(()=>{});
 }
 </script></body></html>
