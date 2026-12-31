@@ -261,7 +261,7 @@ const leitung=(hoer,bereit)=>{const T=new TextEncoder(),K=[],zuletzt=[];let aus=
   const frist=setTimeout(()=>{if(!K[i])w.close()},9000);w.onclose=()=>{clearTimeout(frist);clearInterval(ping);K[i]=null;if(!aus)setTimeout(auf,wieder=Math.min(15000,wieder*1.7))};w.onerror=()=>{}};auf()});
  return {sende:m=>{const b=paket(0x30,[...text(KANAL),...T.encode(m)]);let n=0;for(const w of K)if(w?.readyState==1){w.send(b);n++}return n},offen:()=>K.filter(w=>w?.readyState==1).length,zu:()=>{aus=true;K.forEach(w=>w?.close())}}};
 const ICH=Math.random().toString(36).slice(2,6);
-const melde=()=>{const e=feed.children[jetzt];if(feed.classList.contains('an')&&!document.hidden)draht?.sende('da.'+ICH+'.'+(e?.dataset.n||0)+'.'+Math.round(performance.now()-seit))};setInterval(melde,4000);
+const melde=()=>{const e=feed.children[jetzt];if(feed.classList.contains('an')&&!document.hidden)draht?.sende('da.'+ICH+'.'+(e?.dataset.n||0)+'.'+Math.round(performance.now()-seit))};setInterval(melde,4000);setInterval(()=>{if(feed.classList.contains('an')&&feed.children.length&&feed.clientHeight)schau()},150);
 let draht;const sende=n=>{const t0=Date.now();let oft=0;const los=()=>{if(gewaehlt!=n||oft>50||Date.now()-t0>240000)return;if(draht?.sende(n+'.'+t0))oft++;setTimeout(los,!oft?600:oft<6?1500:4500)};los()};
 feed.addEventListener('scroll',schau,{passive:true});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)seit=performance.now()});
@@ -423,6 +423,6 @@ $('alle').onclick=async()=>{$('alle').disabled=true;for(const x of sortiert){con
 /* ---------- Ansicht ---------- */
 const ansicht=()=>{const h=location.hash.slice(1)||document.documentElement.dataset.v,z=h=='ueben'?'radio':h=='wal'||h=='wal-ueben'?'wal':['radio','probe'].includes(h)?h:'feed';document.querySelectorAll('main').forEach(m=>m.classList.toggle('an',m.id==z));if(z=='feed'){if(!feed.children.length)karten();draht??=leitung(null,melde)}else if(z=='radio'){$('tipp').hidden=h!='ueben';male();document.title='Kurzwelle';try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}}else if(z=='wal'){$('wtipp').hidden=h!='wal-ueben';document.title='Buckelwal';wmale()}};
 addEventListener('hashchange',ansicht);ansicht();
-const FASSUNG='31170747';fetch(document.documentElement.dataset.v?'../fassung.txt?'+Date.now():'fassung.txt?'+Date.now(),{cache:'no-store'}).then(a=>a.ok?a.text():'').then(t=>{t=t.trim();if(t&&t!=FASSUNG&&!location.search.includes('f='+t))location.replace(location.pathname+'?f='+t+location.hash)}).catch(()=>{});
+const FASSUNG='31171239';fetch(document.documentElement.dataset.v?'../fassung.txt?'+Date.now():'fassung.txt?'+Date.now(),{cache:'no-store'}).then(a=>a.ok?a.text():'').then(t=>{t=t.trim();if(t&&t!=FASSUNG&&!location.search.includes('f='+t))location.replace(location.pathname+'?f='+t+location.hash)}).catch(()=>{});
 }
 </script></body></html>
